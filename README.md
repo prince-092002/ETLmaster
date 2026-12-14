@@ -1,4 +1,4 @@
-# Data Cleaner
+# ETLmaster
 
 Upload a messy CSV or Excel file. Get back a clean file, a cleaning report, a reusable recipe and a full change log.
 

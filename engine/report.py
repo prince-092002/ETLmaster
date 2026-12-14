@@ -196,7 +196,7 @@ def render(
 <h2>Sample of changes (first {min(total, SAMPLE_CHANGES)} of {total:,})</h2>
 {change_table}
 <p class="meta" style="margin-top:12px">Every change is listed in changelog.csv. The original file was not modified.</p>
-<footer>Data Cleaner engine {escape(ENGINE_VERSION)} &middot; Recipe: {escape(recipe.name)} ({len(recipe.steps)} steps)</footer>
+<footer>ETLmaster engine {escape(ENGINE_VERSION)} &middot; Recipe: {escape(recipe.name)} ({len(recipe.steps)} steps)</footer>
 </main>
 </body>
 </html>

@@ -27,7 +27,7 @@ const setup = () =>
       <Seed />
     </AppStateProvider>,
   )
-const excelButton = () => screen.getByRole('button', { name: 'Download clean.xlsx' })
+const excelButton = () => screen.getByRole('button', { name: 'Download sales_orders_messy_clean.xlsx' })
 
 beforeEach(() => {
   vi.mocked(prepareExcel).mockReset()
@@ -39,7 +39,7 @@ describe('DownloadsScreen', () => {
     setup()
     expect(screen.getAllByTestId('download-card')).toHaveLength(5)
     for (const n of ['clean.csv', 'report.html', 'recipe.yaml', 'changelog.csv']) {
-      const a = screen.getByRole('link', { name: `Download ${n}` })
+      const a = screen.getByRole('link', { name: `Download sales_orders_messy_${n}` })
       expect(a.getAttribute('href')).toBe(`/api/datasets/d1/downloads/${n}`)
       expect(a.getAttribute('download')).toBe(`sales_orders_messy_${n}`)
     }
@@ -67,7 +67,7 @@ describe('DownloadsScreen', () => {
     setup()
     await u.click(excelButton())
     expect(screen.getByRole('status')).toHaveTextContent('Preparing your Excel file')
-    expect(excelButton()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Preparing sales_orders_messy_clean.xlsx' })).toBeDisabled()
     expect(startDownload).not.toHaveBeenCalled()
     finish({ ready: true })
     await waitFor(() => expect(startDownload).toHaveBeenCalledWith('/api/datasets/d1/downloads/clean.xlsx'))
@@ -85,7 +85,7 @@ describe('DownloadsScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The Excel file could not be built.')
     expect(startDownload).not.toHaveBeenCalled()
     expect(excelButton()).toBeEnabled()
-    expect(screen.getByRole('link', { name: 'Download clean.csv' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Download report.html' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Download sales_orders_messy_clean.csv' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Download sales_orders_messy_report.html' })).toBeInTheDocument()
   })
 })

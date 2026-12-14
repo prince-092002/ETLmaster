@@ -10,10 +10,10 @@ export function Stepper() {
   const jobStep = state.profile ? PROCESSING : 1
   return (
     <nav aria-label="Progress">
-      <p className="text-sm font-medium text-slate-700 md:hidden">
+      <p className="text-sm font-medium text-brand-foreground md:hidden">
         Step {current + 1} of {STEPS.length}: {STEPS[current]}
       </p>
-      <ol className="hidden md:flex md:items-center md:gap-2">
+      <ol className="hidden md:flex md:items-center md:gap-1.5">
         {STEPS.map((label, i) => {
           const isCurrent = i === current
           const done = i < current
@@ -25,16 +25,21 @@ export function Stepper() {
             <>
               <span
                 className={cn(
-                  'flex size-7 items-center justify-center rounded-full border text-sm font-semibold',
-                  isCurrent && 'border-indigo-700 bg-indigo-700 text-white',
-                  done && 'border-indigo-700 bg-indigo-50 text-indigo-800',
-                  !isCurrent && !done && 'border-slate-400 bg-white text-slate-700',
+                  'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors',
+                  isCurrent && 'border-primary bg-primary text-primary-foreground',
+                  done && !isCurrent && 'border-success-on-brand/40 bg-success-on-brand/10 text-success-on-brand',
+                  !isCurrent && !done && 'border-white/25 text-brand-muted',
                 )}
                 aria-hidden="true"
               >
                 {done ? '✓' : i + 1}
               </span>
-              <span className={cn('text-sm', isCurrent ? 'font-semibold text-slate-900' : 'text-slate-700')}>
+              <span
+                className={cn(
+                  'text-sm transition-colors',
+                  isCurrent ? 'font-semibold text-brand-foreground' : done ? 'text-brand-foreground' : 'text-brand-muted',
+                )}
+              >
                 {label}
               </span>
             </>
@@ -42,14 +47,14 @@ export function Stepper() {
           return (
             <li
               key={label}
-              className="flex items-center gap-2"
+              className="flex items-center gap-1.5"
               aria-current={isCurrent ? 'step' : undefined}
             >
               {clickable ? (
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'goto', step: i })}
-                  className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+                  className="flex items-center gap-2 rounded-lg px-1 py-0.5 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
                   {body}
                 </button>
@@ -59,14 +64,20 @@ export function Stepper() {
                   disabled
                   aria-disabled="true"
                   title="A job is still running. Wait for it to finish."
-                  className="flex cursor-not-allowed items-center gap-2 rounded-md opacity-60"
+                  className="flex cursor-not-allowed items-center gap-2 rounded-lg px-1 py-0.5 opacity-50"
                 >
                   {body}
+                  <span className="sr-only">A job is still running. Wait for it to finish.</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-2">{body}</span>
+                <span className="flex items-center gap-2 px-1 py-0.5">{body}</span>
               )}
-              {i < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-slate-300" aria-hidden="true" />}
+              {i < STEPS.length - 1 && (
+                <span
+                  className={cn('mx-1 h-px w-6', done ? 'bg-success-on-brand/50' : 'bg-white/15')}
+                  aria-hidden="true"
+                />
+              )}
             </li>
           )
         })}
