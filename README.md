@@ -1,7 +1,7 @@
 # ETLmaster
 
 <p align="center">
-  <img src="docs/screenshots/desktop-1-upload.jpg" alt="ETLmaster upload screen" width="760" />
+  <img src="assets/screenshots/desktop-1-upload.jpg" alt="ETLmaster upload screen" width="760" />
 </p>
 
 <h1 align="center">ETLmaster</h1>
@@ -119,15 +119,15 @@ See [evaluation methodology and results](evaluation/RESULTS.md).
 
 | Upload | Data profile |
 |---|---|
-| ![Upload screen](docs/screenshots/desktop-1-upload.jpg) | ![Profile screen](docs/screenshots/desktop-2-profile.jpg) |
+| ![Upload screen](assets/screenshots/desktop-1-upload.jpg) | ![Profile screen](assets/screenshots/desktop-2-profile.jpg) |
 
 | Suggested fixes | Cleaning results |
 |---|---|
-| ![Suggested fixes screen](docs/screenshots/desktop-3-fixes.jpg) | ![Results screen](docs/screenshots/desktop-5-results.jpg) |
+| ![Suggested fixes screen](assets/screenshots/desktop-3-fixes.jpg) | ![Results screen](assets/screenshots/desktop-5-results.jpg) |
 
 | Downloads | Mobile experience |
 |---|---|
-| ![Downloads screen](docs/screenshots/desktop-6-downloads.jpg) | ![Mobile screen](docs/screenshots/mobile-1-upload.jpg) |
+| ![Downloads screen](assets/screenshots/desktop-6-downloads.jpg) | ![Mobile screen](assets/screenshots/mobile-1-upload.jpg) |
 
 ## Privacy and deployment
 
@@ -214,6 +214,29 @@ npm run build
 ~~~
 
 GitHub Actions runs the Python test suite and frontend tests and build on pushes and pull requests.
+
+## Repository structure
+
+```text
+ETLmaster/
+├── assets/
+│   └── screenshots/       # Product UI screenshots for the README
+├── backend/               # Optional FastAPI server mode
+├── browser/               # Browser adapter and Pyodide compatibility shims
+├── docs/                  # Product, requirements, architecture, and workflow docs
+│   └── adr/               # Architecture decision records
+├── engine/                # Reusable Python data-cleaning engine
+│   └── rules/              # Individual cleaning rules
+├── evaluation/             # Evaluation scripts, results, and measurements
+├── frontend/               # React + TypeScript application
+│   ├── public/             # Static assets and demo input files
+│   └── src/                # UI, screens, state, and browser worker
+├── sample_data/            # Synthetic and public datasets
+├── tests/                  # Engine, browser, API, and frontend tests
+├── .github/workflows/      # CI workflows
+├── pyproject.toml
+└── README.md
+```
 
 ## Project documentation
 
