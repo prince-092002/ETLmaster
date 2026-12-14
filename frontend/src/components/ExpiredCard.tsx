@@ -11,7 +11,7 @@ export function ExpiredCard() {
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
-        <p ref={msg} tabIndex={-1} role="alert" className="text-red-700 outline-none">
+        <p ref={msg} tabIndex={-1} role="alert" className="rounded-lg bg-neutral-soft p-3 text-neutral outline-none">
           {expiredMessage()}
         </p>
         <Button onClick={() => dispatch({ type: 'reset' })}>Upload another file</Button>

@@ -71,7 +71,7 @@ describe('ProfileScreen', () => {
     vi.mocked(getProfile).mockResolvedValue(profile)
     setup()
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(screen.getByText(/Scanning/)).toBeTruthy()
+    expect(screen.getAllByText(/Scanning/).length).toBeGreaterThan(0)
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(getProfile).toHaveBeenCalledWith('d1')
     expect(screen.getByTestId('overall-score').textContent).toContain('82')
@@ -142,7 +142,7 @@ describe('ProfileScreen', () => {
     vi.mocked(getJob).mockResolvedValue(job({ status: 'queued', progress_pct: 0, current_step: 'Queued' }))
     setup()
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(screen.getByText(/Waiting to start/)).toBeTruthy()
+    expect(screen.getAllByText(/Waiting to start/).length).toBeGreaterThan(0)
   })
 
   it('shows the expired message when the job is a 404', async () => {

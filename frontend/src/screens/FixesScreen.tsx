@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AlertTriangle, Check, Layers, Sparkles, X } from 'lucide-react'
 import { startClean, ApiError } from '@/api/client'
 import type { Decisions, EditedProposal, LeftAlone, Proposal } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { FocusedAlert } from '@/components/FocusedAlert'
 import { Input } from '@/components/ui/input'
 import { useAppState } from '@/state/AppState'
 
@@ -25,9 +27,16 @@ const isAutoMerge = (p: Proposal) =>
   p.rule_id === 'standardize_categories' && p.params.tier === 1
 
 const STATUS_STYLE: Record<Status, string> = {
-  approved: 'bg-green-100 text-green-900',
-  rejected: 'bg-red-100 text-red-900',
-  undecided: 'bg-slate-100 text-slate-800',
+  approved: 'border-success/30 bg-success-soft text-success',
+  rejected: 'border-danger/30 bg-danger-soft text-danger',
+  undecided: 'border-neutral/30 bg-neutral-soft text-neutral',
+}
+
+/** Plain-words display of the rule mode; the value itself is never changed. */
+const MODE_LABEL: Record<Proposal['mode'], string> = {
+  auto: 'Applied automatically',
+  suggest: 'Needs your OK',
+  flag: 'Flagged only',
 }
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -81,25 +90,28 @@ export function buildDecisions(
   return { approved, rejected, edited }
 }
 
-const show = (v: string | null) => (v === null || v === '' ? '(empty)' : v)
+
+/** Keeps the short "(empty)" marker on one line while long values wrap. */
+const cell = (v: string | null) =>
+  v === null || v === '' ? <span className="whitespace-nowrap">(empty)</span> : v
 
 function Samples({ p }: { p: Proposal }) {
   if (p.samples.length === 0) return null
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-lg border border-border">
       <table className="w-full text-left text-xs">
         <caption className="sr-only">Sample changes for {p.title}</caption>
-        <thead>
-          <tr className="text-slate-600">
-            <th scope="col" className="py-1 pr-3 font-medium">Before</th>
-            <th scope="col" className="py-1 font-medium">After</th>
+        <thead className="bg-muted">
+          <tr className="text-muted-foreground">
+            <th scope="col" className="px-3 py-1.5 font-medium">Before</th>
+            <th scope="col" className="px-3 py-1.5 font-medium">After</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-border">
           {p.samples.slice(0, 5).map((s, i) => (
-            <tr key={`${s.row_id ?? "x"}-${i}`} className="border-t">
-              <td className="py-1 pr-3 font-mono break-all">{show(s.before)}</td>
-              <td className="py-1 font-mono break-all">{show(s.after)}</td>
+            <tr key={`${s.row_id ?? "x"}-${i}`}>
+              <td className="px-3 py-1.5 font-mono [overflow-wrap:anywhere] text-muted-foreground">{cell(s.before)}</td>
+              <td className="px-3 py-1.5 font-mono [overflow-wrap:anywhere] text-foreground">{cell(s.after)}</td>
             </tr>
           ))}
         </tbody>
@@ -114,12 +126,12 @@ function MergeList({ mapping, reasons }: { mapping: Mapping; reasons: Mapping })
   return (
     <ul className="space-y-2" aria-label="Values to merge">
       {entries.map(([from, to]) => (
-        <li key={from} className="rounded-md border p-2">
-          <p className="font-mono break-all">
-            {from} <span aria-hidden="true">&rarr;</span>
-            <span className="sr-only">becomes</span> {to}
+        <li key={from} className="rounded-lg border border-border bg-muted/60 p-2">
+          <p className="font-mono text-xs break-all">
+            <span className="text-muted-foreground">{from}</span> <span aria-hidden="true">&rarr;</span>
+            <span className="sr-only">becomes</span> <span className="font-semibold text-foreground">{to}</span>
           </p>
-          {reasons[from] && <p className="mt-1 text-xs text-slate-700">{reasons[from]}</p>}
+          {reasons[from] && <p className="mt-1 text-xs text-muted-foreground">{reasons[from]}</p>}
         </li>
       ))}
     </ul>
@@ -129,19 +141,19 @@ function MergeList({ mapping, reasons }: { mapping: Mapping; reasons: Mapping })
 function LeftAloneList({ items }: { items: LeftAlone[] }) {
   if (items.length === 0) return null
   return (
-    <details className="rounded-md border bg-slate-50 p-3 text-sm" open={items.length <= 5}>
-      <summary className="cursor-pointer font-medium">Left alone ({items.length})</summary>
-      <p className="mt-1 text-xs text-slate-700">
+    <details className="rounded-lg border border-border bg-muted p-3 text-sm" open={items.length <= 5}>
+      <summary className="cursor-pointer font-medium text-foreground">Left alone ({items.length})</summary>
+      <p className="mt-1 text-xs text-muted-foreground">
         Values the cleaner saw in this column but did not change.
       </p>
       <ul className="mt-2 space-y-2">
         {items.map((x) => (
           <li key={x.value}>
             <span className="font-mono break-all">{x.value}</span>{' '}
-            <span className="text-xs text-slate-600">
+            <span className="text-xs text-muted-foreground">
               ({x.count.toLocaleString()} {x.count === 1 ? 'row' : 'rows'})
             </span>
-            <p className="text-xs text-slate-700">{x.reason}</p>
+            <p className="text-xs text-muted-foreground">{x.reason}</p>
           </li>
         ))}
       </ul>
@@ -161,30 +173,38 @@ function AutoMerges({
   return (
     <section
       aria-labelledby="auto-merges-heading"
-      className="space-y-3 rounded-lg border bg-white p-4"
+      className="space-y-3 rounded-xl border border-success/30 bg-success-soft p-4"
     >
-      <div>
-        <h3 id="auto-merges-heading" className="text-lg font-semibold">
-          Automatic merges
-        </h3>
-        <p className="mt-1 text-sm text-slate-700">
-          These spellings differ only by capital letters, accents or spaces, so they are merged
-          without asking. Undo any you want to keep as written.
-        </p>
+      <div className="flex items-start gap-3">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+          <Sparkles className="size-4" aria-hidden="true" />
+        </span>
+        <div>
+          <h2 id="auto-merges-heading" className="text-lg font-semibold">
+            Automatic merges
+          </h2>
+          <p className="mt-1 text-sm text-foreground">
+            These spellings differ only by capital letters, accents or spaces, so they are merged
+            without asking. Undo any you want to keep as written.
+          </p>
+        </div>
       </div>
       {items.map((p) => (
-        <div key={p.id}>
-          <h4 className="text-sm font-semibold break-all">Column {p.column}</h4>
-          <ul className="mt-1 divide-y">
+        <div key={p.id} className="rounded-lg border border-border bg-card p-3">
+          <h3 className="text-sm font-semibold break-all">Column {p.column}</h3>
+          <ul className="mt-1 divide-y divide-border">
             {Object.entries(p.params.mapping as Mapping).map(([from, to]) => {
               const undone = isUndone(p, from)
               return (
                 <li key={from} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                  <span
-                    className={`font-mono text-sm break-all ${undone ? 'text-slate-500 line-through' : ''}`}
-                  >
-                    {from} <span aria-hidden="true">&rarr;</span>
-                    <span className="sr-only">becomes</span> {to}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`font-mono text-sm break-all ${undone ? 'text-muted-foreground line-through' : ''}`}
+                    >
+                      {from} <span aria-hidden="true">&rarr;</span>
+                      <span className="sr-only">becomes</span> {to}
+                    </span>
+                    {undone && <Badge variant="outline">Undone</Badge>}
                   </span>
                   <Button
                     variant="outline"
@@ -217,7 +237,7 @@ function MappingEditor({
       <p className="text-sm font-medium">Value mapping (from, to)</p>
       <table className="w-full text-sm">
         <thead>
-          <tr className="text-left text-xs text-slate-600">
+          <tr className="text-left text-xs text-muted-foreground">
             <th scope="col" className="font-medium">From</th>
             <th scope="col" className="font-medium">To</th>
           </tr>
@@ -260,7 +280,7 @@ function EditDialog({
   ]
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit: {proposal.title}</DialogTitle>
           <DialogDescription>Saving approves this fix with your changes.</DialogDescription>
@@ -274,6 +294,7 @@ function EditDialog({
                   <input
                     type="radio"
                     name="dayfirst"
+                    className="size-4 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     checked={draft.dayfirst === val}
                     onChange={() => set('dayfirst', val)}
                   />
@@ -315,6 +336,12 @@ function EditDialog({
   )
 }
 
+const SEVERITY_ACCENT: Record<string, string> = {
+  high: 'before:bg-danger',
+  medium: 'before:bg-warning',
+  low: 'before:bg-neutral',
+}
+
 function ProposalCard({
   p,
   status,
@@ -337,39 +364,54 @@ function ProposalCard({
   const dayfirst = params.dayfirst === true
   const needsChoice = p.rule_id === 'parse_dates' && ambiguous && !choiceMade
   return (
-    <Card data-testid="proposal-card">
+    <Card
+      data-testid="proposal-card"
+      className={`relative before:absolute before:inset-y-0 before:left-0 before:w-1 before:content-[''] ${
+        SEVERITY_ACCENT[p.severity] ?? 'before:bg-neutral'
+      } ${status === 'rejected' ? 'bg-muted' : ''}`}
+    >
       <CardHeader>
         <CardTitle className="flex flex-wrap items-start justify-between gap-2">
-          <h4 className="text-base font-semibold">
+          <h3 className="text-base font-semibold">
             {p.column && p.title.endsWith(`: ${p.column}`)
               ? p.title.slice(0, -(p.column.length + 2))
               : p.title}
-          </h4>
+          </h3>
           <span
             data-testid="status"
-            className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}
           >
+            {status === 'approved' && <Check className="size-3" aria-hidden="true" />}
+            {status === 'rejected' && <X className="size-3" aria-hidden="true" />}
+            {status === 'undecided' && (
+              <span className="size-1.5 rounded-full bg-current opacity-60" aria-hidden="true" />
+            )}
             {statusLabel(status, p.mode)}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <p>{p.description}</p>
-        <div className="flex flex-wrap items-center gap-2">
+        <p className="text-muted-foreground">{p.description}</p>
+        <div className="flex flex-wrap items-center gap-1.5">
           <Badge variant="outline">
             {p.severity[0].toUpperCase() + p.severity.slice(1)} severity
           </Badge>
           <Badge variant="secondary">{p.rows_affected.toLocaleString()} rows affected</Badge>
-          <Badge variant="secondary">Mode: {p.mode}</Badge>
-          {p.is_destructive && <Badge variant="destructive">Destructive</Badge>}
+          <Badge variant="secondary">{MODE_LABEL[p.mode]}</Badge>
+          {p.is_destructive && (
+            <Badge variant="destructive" className="gap-1">
+              <AlertTriangle className="size-3" aria-hidden="true" />
+              Destructive
+            </Badge>
+          )}
           {p.confidence !== null && (
             <Badge variant="outline">Confidence {Math.round(p.confidence * 100)}%</Badge>
           )}
         </div>
         {p.rule_id === 'parse_dates' && 'dayfirst' in params && (
-          <div className="rounded-md border border-blue-200 bg-blue-50 p-3">
+          <div className="rounded-lg border border-primary/30 bg-accent p-3">
             {ambiguous && (
-              <p className="mb-2 text-slate-900">
+              <p className="mb-2 text-foreground">
                 These dates could be read two ways (for example 03/04/2024 is either 3 April or 4
                 March). Please check the samples and pick the order that is right.
               </p>
@@ -383,6 +425,7 @@ function ProposalCard({
                   key={String(val)}
                   variant={dayfirst === val ? 'default' : 'outline'}
                   size="sm"
+                  className="pointer-coarse:min-h-11"
                   aria-pressed={dayfirst === val}
                   onClick={() => onChooseDayfirst(val)}
                 >
@@ -390,7 +433,7 @@ function ProposalCard({
                 </Button>
               ))}
             </div>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               Choosing an order approves this fix. The samples below show the original suggestion.
             </p>
           </div>
@@ -403,17 +446,18 @@ function ProposalCard({
         ) : (
           <Samples p={p} />
         )}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 pt-1">
           <Button
             variant={status === 'approved' ? 'default' : 'outline'}
             aria-pressed={status === 'approved'}
             disabled={needsChoice}
+            aria-describedby={needsChoice ? `choose-first-${p.id}` : undefined}
             onClick={() => onStatus(status === 'approved' ? 'undecided' : 'approved')}
           >
             Approve
           </Button>
           {needsChoice && (
-            <span className="self-center text-xs text-slate-700">
+            <span id={`choose-first-${p.id}`} className="self-center text-xs text-muted-foreground">
               Choose day-first or month-first first
             </span>
           )}
@@ -432,6 +476,21 @@ function ProposalCard({
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+function CountPill({ tone, label, value }: { tone: 'approved' | 'rejected' | 'undecided'; label: string; value: number }) {
+  return (
+    <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
+      <span
+        className={`size-2 rounded-full ${
+          tone === 'approved' ? 'bg-success' : tone === 'rejected' ? 'bg-danger' : 'bg-neutral'
+        }`}
+        aria-hidden="true"
+      />
+      <span className="text-sm text-muted-foreground">{label}:</span>
+      <strong className="text-sm tabular-nums">{value}</strong>
+    </div>
   )
 }
 
@@ -530,40 +589,40 @@ export function FixesScreen() {
   return (
     <section aria-labelledby="fixes-heading" className="space-y-6">
       <div>
-        <h2 id="fixes-heading" className="text-2xl font-semibold">
+        <h1 id="fixes-heading" className="text-2xl font-semibold">
           Suggested fixes
-        </h2>
-        <p className="mt-1 text-sm text-slate-700">
+        </h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
           Review each fix. Rejected fixes are never applied. Suggested fixes run only if you approve
           them; automatic and flag-only fixes run unless you reject them. Your original file is
           never modified.
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 rounded-lg border bg-white p-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-4 text-sm" aria-live="polite">
-          <span>
-            Approved: <strong>{count('approved')}</strong>
-          </span>
-          <span>
-            Rejected: <strong>{count('rejected')}</strong>
-          </span>
-          <span>
-            Undecided: <strong>{count('undecided')}</strong>
-          </span>
+      <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-wrap gap-2" aria-live="polite">
+          <CountPill tone="approved" label="Approved" value={count('approved')} />
+          <CountPill tone="rejected" label="Rejected" value={count('rejected')} />
+          <CountPill tone="undecided" label="Undecided" value={count('undecided')} />
         </div>
-        <div>
+        <div className="shrink-0">
           <Button variant="outline" onClick={approveAllSafe} aria-describedby="safe-desc">
+            <Check className="size-4" aria-hidden="true" />
             Approve all safe fixes
           </Button>
-          <p id="safe-desc" className="mt-1 text-xs text-slate-600">
+          <p id="safe-desc" className="mt-1 max-w-xs text-xs text-muted-foreground">
             Excludes category merges, name capitals, ambiguous dates, destructive and flag-only
             fixes, which need an explicit choice.
           </p>
         </div>
       </div>
 
-      {proposals.length === 0 && <p>No fixes were suggested for this file.</p>}
+      {proposals.length === 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-6 text-muted-foreground">
+          <Layers className="size-5 text-muted-foreground" aria-hidden="true" />
+          <p>No fixes were suggested for this file.</p>
+        </div>
+      )}
 
       {autoMerges.length > 0 && (
         <AutoMerges items={autoMerges} isUndone={isUndone} onToggle={toggleMerge} />
@@ -571,9 +630,9 @@ export function FixesScreen() {
 
       {tableFixes.length > 0 && (
         <section aria-labelledby="table-fixes" className="space-y-3">
-          <h3 id="table-fixes" className="text-lg font-semibold">
+          <h2 id="table-fixes" className="flex items-baseline gap-2 text-lg font-semibold">
             Whole table ({plural(tableFixes.length)})
-          </h3>
+          </h2>
           <div className="grid gap-4 md:grid-cols-2">{tableFixes.map(renderCard)}</div>
         </section>
       )}
@@ -583,36 +642,34 @@ export function FixesScreen() {
         const left = group.flatMap((p) => p.left_alone ?? [])
         return (
           <section key={name} aria-labelledby={`col-${i}`} className="space-y-3">
-            <h3 id={`col-${i}`} className="text-lg font-semibold break-all">
+            <h2 id={`col-${i}`} className="text-lg font-semibold break-all">
               Column {name}{' '}
-              <span className="text-base font-normal text-slate-600">({plural(group.length)})</span>
-            </h3>
+              <span className="text-base font-normal text-muted-foreground">({plural(group.length)})</span>
+            </h2>
             <div className="grid gap-4 md:grid-cols-2">{group.map(renderCard)}</div>
             <LeftAloneList items={left} />
           </section>
         )
       })}
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900"
-        >
-          {error}
-        </p>
-      )}
-
-      <div className="flex justify-between gap-3">
-        <Button variant="outline" onClick={() => dispatch({ type: 'goto', step: 1 })}>
-          Back
-        </Button>
-        <div className="flex flex-col items-end gap-1">
-          <Button onClick={start} disabled={busy || state.jobRunning}>
-            {busy ? 'Starting…' : 'Start cleaning'}
+      <div className="app-action-bar">
+        {error && (
+          <FocusedAlert className="mb-3 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
+            {error}
+          </FocusedAlert>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Button variant="outline" onClick={() => dispatch({ type: 'goto', step: 1 })}>
+            Back
           </Button>
-          {state.jobRunning && (
-            <p className="text-sm text-slate-700">A job is still running. Wait for it to finish.</p>
-          )}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            {state.jobRunning && (
+              <p className="text-sm text-muted-foreground">A job is still running. Wait for it to finish.</p>
+            )}
+            <Button onClick={start} disabled={busy || state.jobRunning} className="min-w-36">
+              {busy ? 'Starting…' : 'Start cleaning'}
+            </Button>
+          </div>
         </div>
       </div>
 

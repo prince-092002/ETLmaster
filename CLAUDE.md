@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# Data Cleaner (Phase 1 MVP)
+# ETLmaster (Phase 1 MVP, formerly Data Cleaner)
 
 A website where a user uploads a messy CSV or Excel file. The system profiles and cleans it in the background and returns a clean file, a cleaning report, a reusable recipe and a change log.
 
@@ -87,3 +87,26 @@ Env vars: `DC_STORAGE_DIR` (default `./storage`), `DC_CORS_ORIGINS`. Server-mode
 - **Two runtimes, one engine.** The live site (Vercel, static `vercel.json`) runs the unchanged engine in the visitor's browser: `frontend/src/worker/engine.worker.ts` loads Pyodide and calls `browser/adapter.py`, which must return the same JSON and error codes as `backend/routes.py`; `browser/shims/` replaces clevercsv and rapidfuzz. `api/client.ts` routes every call to `api/browserEngine.ts` when `VITE_ENGINE=browser`, otherwise to the server. A change to the route contract must be mirrored in the adapter. Server mode (local; SQLite/disk by default, Postgres/Vercel Blob/Queues via env vars) is unchanged. Details: README "Deploying", CONTRACT 8.12.
 - **Frontend:** six screens in `frontend/src/screens/` driven by `state/AppState.tsx`; all HTTP goes through `api/client.ts` with types in `api/types.ts`. Bundled "Try a sample file" copies in `frontend/public/samples/` must match `sample_data/` (guarded by `tests/engine/test_frontend_samples.py`).
 - **CONTRACT changes:** when a contract decision changes, record it under "Decisions made" in HANDOFF.md with the reason.
+
+<!-- subagent-orchestration:start -->
+## Sub-agent orchestration
+
+Roster (defined in `~/.claude/agents/`):
+- **advisor-reviewer** (Opus 5.5, medium): reviews each milestone once; verdict APPROVED or REWORK with numbered fixes; decides on ba-pm gaps. Read-only.
+- **builder** (Sonnet 5.5, medium): code, technical design, tests, debugging, configuration.
+- **documenter** (Haiku 5.5, medium): READMEs, docs, changelogs, status reports.
+- **ba-pm** (Sonnet 5.5, low): audits BA/PM coverage and reports gaps. Read-only.
+
+Rules:
+- The main session MUST delegate instead of working inline: technical work to builder, documentation and reporting to documenter, gap audits to ba-pm.
+- If the project has its own specialist agents or delegation rules, use those first for building and writing. These four fill the gaps. advisor-reviewer still reviews each milestone.
+- Sub-agents do not spawn sub-agents. The main session routes all hand-offs.
+- Group work into three milestones: Plan (kickoff audit, requirements, data and assumptions), Build (code, analysis, designs, tests) and Publish (documents, final audit, release). advisor-reviewer reviews once at the end of each milestone, not after each deliverable. Nothing is reported as done or published until its milestone is APPROVED.
+- Between milestones, do not call advisor-reviewer. builder runs its own tests and the main session checks the output before moving on.
+- Use a fresh advisor-reviewer for each milestone. Give it the acceptance criteria, a short file list, and the real command output.
+- On REWORK, send all fixes back in one batch. If tests or a quick check can prove a fix, do not re-submit. Otherwise allow one short recheck of only the fixes.
+- After that recheck, show the user anything still unresolved.
+- ba-pm runs at project kickoff and once at the end. advisor-reviewer decides which gaps to act on.
+- Trivial single-step requests (a quick question, a one-line edit) may be answered directly.
+- Sub-agents MUST report only what tool results verified, and MUST NOT claim tests passed or files changed without evidence.
+<!-- subagent-orchestration:end -->

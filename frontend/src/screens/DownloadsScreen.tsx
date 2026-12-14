@@ -1,24 +1,39 @@
 import { useState } from 'react'
+import { Download, ExternalLink, FileSpreadsheet, FileText, Sheet, Table2 } from 'lucide-react'
 import { ApiError, downloadUrl, prepareExcel, startDownload } from '@/api/client'
 import type { DownloadName } from '@/api/types'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAppState } from '@/state/AppState'
 
-const FILES: { name: DownloadName; description: string }[] = [
-  { name: 'clean.csv', description: 'Your cleaned data as a CSV file. Opens in any spreadsheet or database tool.' },
+const FILES: { name: DownloadName; description: string; icon: typeof FileText }[] = [
+  {
+    name: 'clean.csv',
+    description: 'Your cleaned data as a CSV file. Opens in any spreadsheet or database tool.',
+    icon: Table2,
+  },
   {
     name: 'clean.xlsx',
     description:
       'Your cleaned data as an Excel workbook. It is made when you first ask for it, which can take a moment for big files.',
+    icon: FileSpreadsheet,
   },
-  { name: 'report.html', description: 'A readable cleaning report with quality scores and a summary of what changed.' },
-  { name: 'recipe.yaml', description: 'A reusable recipe of the cleaning steps, so the same fixes can be repeated on similar files.' },
-  { name: 'changelog.csv', description: 'Every changed cell, with its old and new value, the rule used and whether it was automatic or approved.' },
+  {
+    name: 'report.html',
+    description: 'A readable cleaning report with quality scores and a summary of what changed.',
+    icon: FileText,
+  },
+  {
+    name: 'recipe.yaml',
+    description: 'A reusable recipe of the cleaning steps, so the same fixes can be repeated on similar files.',
+    icon: Sheet,
+  },
+  {
+    name: 'changelog.csv',
+    description: 'Every changed cell, with its old and new value, the rule used and whether it was automatic or approved.',
+    icon: Table2,
+  },
 ]
-
-const linkClass =
-  'inline-flex h-9 items-center justify-center rounded-md px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2'
 
 export function DownloadsScreen() {
   const { state, dispatch } = useAppState()
@@ -62,67 +77,84 @@ export function DownloadsScreen() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-xl font-semibold">Downloads</h2>
-      <p className="text-sm text-slate-700">
-        {import.meta.env.VITE_ENGINE === 'browser'
-          ? 'These files exist only in this browser tab. Download what you need before you close or reload it.'
-          : `Files are deleted 24 hours after upload${expiresText ? ` (expires ${expiresText})` : ''}.`}
-      </p>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {FILES.map((f) => (
-          <Card key={f.name} data-testid="download-card">
-            <CardHeader>
-              <CardTitle className="text-base">{f.name}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <p className="text-sm text-slate-700">{f.description}</p>
-              <div className="flex flex-wrap gap-2">
-                {f.name === 'clean.xlsx' ? (
-                  <button
-                    type="button"
-                    onClick={downloadExcel}
-                    disabled={excel === 'preparing'}
-                    className={`${linkClass} bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-60`}
-                    aria-label={`Download ${f.name}`}
-                  >
-                    {excel === 'preparing' ? 'Preparing…' : 'Download'}
-                  </button>
-                ) : (
-                  <a
-                    href={downloadUrl(datasetId, f.name)}
-                    download={`${stem}_${f.name}`}
-                    className={`${linkClass} bg-blue-600 text-white hover:bg-blue-700`}
-                    aria-label={`Download ${f.name}`}
-                  >
-                    Download
-                  </a>
-                )}
-                {f.name === 'report.html' && (
-                  <a
-                    href={downloadUrl(datasetId, f.name)}
-                    target="_blank"
-                    rel="noopener"
-                    className={`${linkClass} border border-slate-300 bg-white hover:bg-slate-100`}
-                  >
-                    Open in new tab
-                  </a>
-                )}
-              </div>
-              {f.name === 'clean.xlsx' && excel === 'preparing' && (
-                <p role="status" className="text-sm text-slate-700">
-                  Preparing your Excel file… The download starts by itself when it is ready.
-                </p>
-              )}
-              {f.name === 'clean.xlsx' && excelError && (
-                <p role="alert" className="rounded-md border border-red-300 bg-red-50 p-2 text-sm text-red-900">
-                  {excelError}
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        ))}
+      <div>
+        <h1 className="text-2xl font-semibold">Downloads</h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
+          {import.meta.env.VITE_ENGINE === 'browser'
+            ? 'These files exist only in this browser tab. Download what you need before you close or reload it.'
+            : `Files are deleted 24 hours after upload${expiresText ? ` (expires ${expiresText})` : ''}.`}
+        </p>
       </div>
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {FILES.map((f) => {
+          const Icon = f.icon
+          return (
+            <Card key={f.name} data-testid="download-card" className="transition-shadow hover:shadow-md">
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary-text ring-1 ring-border">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <CardTitle className="truncate font-mono text-sm">
+                      <h2 className="truncate">{`${stem}_${f.name}`}</h2>
+                    </CardTitle>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <p className="text-sm text-muted-foreground">{f.description}</p>
+                <div className="flex flex-wrap gap-2">
+                  {f.name === 'clean.xlsx' ? (
+                    <button
+                      type="button"
+                      onClick={downloadExcel}
+                      disabled={excel === 'preparing'}
+                      className={buttonVariants()}
+                      aria-label={`${excel === 'preparing' ? 'Preparing' : 'Download'} ${stem}_${f.name}`}
+                    >
+                      <Download className="size-4" aria-hidden="true" />
+                      {excel === 'preparing' ? 'Preparing…' : 'Download'}
+                    </button>
+                  ) : (
+                    <a
+                      href={downloadUrl(datasetId, f.name)}
+                      download={`${stem}_${f.name}`}
+                      className={buttonVariants()}
+                      aria-label={`Download ${stem}_${f.name}`}
+                    >
+                      <Download className="size-4" aria-hidden="true" />
+                      Download
+                    </a>
+                  )}
+                  {f.name === 'report.html' && (
+                    <a
+                      href={downloadUrl(datasetId, f.name)}
+                      target="_blank"
+                      rel="noopener"
+                      className={buttonVariants({ variant: 'outline' })}
+                    >
+                      <ExternalLink className="size-4" aria-hidden="true" />
+                      Open in new tab
+                    </a>
+                  )}
+                </div>
+                {f.name === 'clean.xlsx' && excel === 'preparing' && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Preparing your Excel file… The download starts by itself when it is ready.
+                  </p>
+                )}
+                {f.name === 'clean.xlsx' && excelError && (
+                  <p role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-2 text-sm text-danger">
+                    {excelError}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+      <div className="app-action-bar flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         <Button variant="outline" onClick={() => dispatch({ type: 'goto', step: 4 })}>
           Back to results
         </Button>

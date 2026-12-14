@@ -60,9 +60,11 @@ describe('ProcessingScreen', () => {
       .mockResolvedValueOnce(job({ progress_pct: 60, current_step: 'Working' }))
     setup()
     await tick()
-    expect(screen.getByText('Reading (20%)')).toBeTruthy()
+    expect(screen.getAllByText('Reading')).toBeTruthy()
+    expect(screen.getByText('20%')).toBeTruthy()
     await tick()
-    expect(screen.getByText('Working (60%)')).toBeTruthy()
+    expect(screen.getAllByText('Working')).toBeTruthy()
+    expect(screen.getByText('60%')).toBeTruthy()
     expect(getJob).toHaveBeenCalledTimes(2)
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
@@ -128,7 +130,7 @@ describe('ProcessingScreen', () => {
     vi.mocked(getJob).mockResolvedValue(job({ status: 'queued', progress_pct: 0, current_step: 'Queued' }))
     setup()
     await tick()
-    expect(screen.getByText(/Waiting to start/)).toBeTruthy()
+    expect(screen.getAllByText(/Waiting to start/).length).toBeGreaterThan(0)
     expect(screen.queryByText(/^Queued/)).toBeNull()
   })
 
@@ -136,7 +138,8 @@ describe('ProcessingScreen', () => {
     vi.mocked(getJob).mockResolvedValue(job({ progress_pct: 45, current_step: 'Applying fixes' }))
     setup()
     await tick()
-    expect(screen.getByText('Applying fixes (45%)')).toBeTruthy()
+    expect(screen.getAllByText('Applying fixes')).toBeTruthy()
+    expect(screen.getByText('45%')).toBeTruthy()
     expect(screen.queryByText(/Waiting to start/)).toBeNull()
   })
 
@@ -192,7 +195,8 @@ describe('ProcessingScreen', () => {
     await tick()
     await tick()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByText('Working (30%)')).toBeTruthy()
+    expect(screen.getAllByText('Working')).toBeTruthy()
+    expect(screen.getByText('30%')).toBeTruthy()
   })
 
   it('shows the error after three failed polls in a row', async () => {

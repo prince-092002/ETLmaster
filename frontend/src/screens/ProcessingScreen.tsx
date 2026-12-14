@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Clock, Loader2 } from 'lucide-react'
 import { getResults } from '@/api/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,7 +9,7 @@ import { PAGE_SIZE } from './ResultsScreen'
 import { ExpiredCard } from '@/components/ExpiredCard'
 import { friendlyJobError, isNotFound } from '@/lib/jobErrors'
 import { FocusedAlert } from '@/components/FocusedAlert'
-import { useJobPolling } from '@/lib/useJobPolling'
+import { SLOW_AFTER_MS, useJobPolling } from '@/lib/useJobPolling'
 
 export function ProcessingScreen() {
   const { state, dispatch } = useAppState()
@@ -16,7 +17,13 @@ export function ProcessingScreen() {
   const [pct, setPct] = useState(0)
   const [step, setStep] = useState('Starting')
   const [queued, setQueued] = useState(true)
+  const [slow, setSlow] = useState(false)
   const [failure, setFailure] = useState<{ code: string; message: string } | null>(null)
+
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_AFTER_MS)
+    return () => clearTimeout(t)
+  }, [])
 
   useJobPolling(
     datasetId ? jobId : null,
@@ -41,7 +48,10 @@ export function ProcessingScreen() {
       dispatch({ type: 'job_finished' })
       setFailure({
         code: isNotFound(e) ? 'expired' : 'client_error',
-        message: e instanceof Error ? e.message : 'Something went wrong.',
+        message:
+          e instanceof Error
+            ? friendlyJobError((e as { code?: string }).code, e.message, 'Something went wrong.')
+            : 'Something went wrong.',
       })
     },
   )
@@ -61,14 +71,16 @@ export function ProcessingScreen() {
 
   if (failure) {
     return (
-      <Card>
+      <Card className="mx-auto max-w-xl">
         <CardHeader>
           <CardTitle>
-            <h2 className="text-xl font-semibold">Cleaning did not finish</h2>
+            <h1 className="text-xl font-semibold">Cleaning did not finish</h1>
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <FocusedAlert className="text-red-700">{failure.message}</FocusedAlert>
+          <FocusedAlert className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger">
+            {failure.message}
+          </FocusedAlert>
           <div className="flex flex-wrap gap-3">
             <Button onClick={() => dispatch({ type: 'goto', step: 2 })}>Back to suggested fixes</Button>
             <Button variant="outline" onClick={() => dispatch({ type: 'reset' })}>
@@ -81,19 +93,46 @@ export function ProcessingScreen() {
   }
 
   return (
-    <Card>
+    <Card className="mx-auto max-w-xl">
       <CardHeader>
         <CardTitle>
-          <h2 className="text-xl font-semibold">Cleaning your file</h2>
+          <h1 className="text-xl font-semibold">Cleaning your file</h1>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <Progress value={pct} aria-label="Cleaning progress" />
-        <p aria-live="polite" className="text-sm text-slate-700">
-          {queued ? 'Waiting to start. Your file is in line.' : `${step} (${Math.round(pct)}%)`}
+      <CardContent className="space-y-5">
+        {queued ? (
+          <div className="flex items-center gap-4">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-neutral">
+              <Clock className="size-6" aria-hidden="true" />
+            </span>
+            <p className="text-sm text-muted-foreground">Waiting to start. Your file is in line.</p>
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary-text">
+                <Loader2 className="size-6 animate-spin" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-2xl font-semibold tabular-nums">{Math.round(pct)}%</p>
+                <Progress
+                  value={pct}
+                  aria-label="Cleaning progress"
+                  className="[&_[data-slot=progress-track]]:h-2"
+                />
+              </div>
+            </div>
+            <p className="text-sm text-muted-foreground">{step}</p>
+          </>
+        )}
+        <p aria-live="polite" className="sr-only">
+          {queued ? 'Waiting to start' : step}
         </p>
-        <p className="text-sm text-slate-600">
-          Your file is cleaned on the server. The original upload is never modified.
+        {slow && <p className="text-sm text-muted-foreground">Large files can take a few minutes.</p>}
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+          {import.meta.env.VITE_ENGINE === 'browser'
+            ? 'Your file is cleaned in this browser tab. The original upload is never modified.'
+            : 'Your file is cleaned on the server. The original upload is never modified.'}
         </p>
       </CardContent>
     </Card>

@@ -102,7 +102,7 @@ def create_app(settings: Settings | None = None, storage: StorageBackend | None 
                     await task
             ctx.engine.dispose()
 
-    app = FastAPI(title="Data Cleaner API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="ETLmaster API", version="0.1.0", lifespan=lifespan)
     app.state.ctx = ctx
     errors.install(app)
 

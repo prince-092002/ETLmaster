@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
 import { getProfile, getResults } from '@/api/client'
 import { ExpiredCard } from '@/components/ExpiredCard'
 import { Button } from '@/components/ui/button'
@@ -51,7 +52,8 @@ export function RestoreGate({ children }: { children: ReactNode }) {
   return (
     <Card>
       <CardContent className="pt-6">
-        <p aria-live="polite" className="text-sm text-slate-700">
+        <p aria-live="polite" className="flex items-center gap-2 text-sm text-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           Loading your file…
         </p>
       </CardContent>
@@ -64,7 +66,7 @@ function FailureCard({ message, onAction }: { message: string; onAction: () => v
   return (
     <Card>
       <CardContent className="space-y-4 pt-6">
-        <p ref={msg} tabIndex={-1} role="alert" className="text-red-700 outline-none">
+        <p ref={msg} tabIndex={-1} role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger outline-none">
           {message}
         </p>
         <Button onClick={onAction}>Upload another file</Button>

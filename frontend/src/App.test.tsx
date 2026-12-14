@@ -1,13 +1,15 @@
 import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getJob, getProfile, getResults } from '@/api/client'
-import type { JobStatus, ProfileResponse } from '@/api/types'
+import { getJob, getProfile, getResults, startProfile, uploadDataset } from '@/api/client'
+import type { JobStatus, ProfileResponse, UploadResponse } from '@/api/types'
 import App from './App'
 
 vi.mock('@/api/client', () => ({
   getJob: vi.fn(),
   getProfile: vi.fn(),
   getResults: vi.fn(),
+  startProfile: vi.fn(),
+  uploadDataset: vi.fn(),
   getHealth: vi.fn().mockResolvedValue({ status: 'ok', max_upload_mb: 4 }),
 }))
 
@@ -33,7 +35,8 @@ describe('resume from the URL', () => {
     expect(screen.getByRole('heading', { name: 'Cleaning your file' })).toBeTruthy()
     await wait()
     expect(getJob).toHaveBeenCalledWith('j1')
-    expect(screen.getByText('Cleaning columns (30%)')).toBeTruthy()
+    expect(screen.getAllByText('Cleaning columns')).toBeTruthy()
+    expect(screen.getByText('30%')).toBeTruthy()
   })
 
   it('does not lose a running job on reload', async () => {
@@ -46,7 +49,8 @@ describe('resume from the URL', () => {
     render(<App />)
     await wait()
     expect(getJob).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Cleaning columns (30%)')).toBeTruthy()
+    expect(screen.getAllByText('Cleaning columns')).toBeTruthy()
+    expect(screen.getByText('30%')).toBeTruthy()
     expect(window.location.search).toBe('?d=d1&j=j1&s=processing')
   })
 
@@ -56,7 +60,7 @@ describe('resume from the URL', () => {
     render(<App />)
     await wait()
     expect(screen.getByRole('heading', { name: 'Profiling your file' })).toBeTruthy()
-    expect(screen.getByText('Scanning (30%)')).toBeTruthy()
+    expect(screen.getAllByText('Scanning')).toBeTruthy()
   })
 
   it('loads the finished profile for the Suggested fixes screen', async () => {
@@ -92,7 +96,7 @@ describe('resume from the URL', () => {
   })
 
   it('starts on Upload when the URL has no ids or has junk', () => {
-    window.history.replaceState(null, '', '/?d=../x&s=results')
+    window.history.replaceState(null, '', '/?d=../x&s=results#start')
     render(<App />)
     expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
   })
@@ -103,5 +107,51 @@ describe('resume from the URL', () => {
     render(<App />)
     await wait(0)
     expect(document.activeElement).toBe(screen.getByRole('alert'))
+  })
+
+  it('shows the landing first and enters the app with a sample from its panel', async () => {
+    window.history.replaceState(null, '', '/')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(['a,b']) }))
+    vi.mocked(uploadDataset).mockResolvedValue({
+      dataset_id: 'd1', filename: 'sales_orders_messy.csv', size_bytes: 3,
+      sheets: [{ name: null, detected_header_row: 0, preview: [['a', 'b']] }],
+    } as unknown as UploadResponse)
+    render(<App />)
+    expect(screen.getByRole('heading', { level: 1, name: 'ETLmaster' })).toBeTruthy()
+    act(() => screen.getByRole('button', { name: 'Clean your file' }).click())
+    expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
+    act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
+    await wait(0)
+    expect(uploadDataset).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    expect(screen.getByText('File read successfully')).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+
+  it('uploads the landing file only once, even after returning to Upload', async () => {
+    window.history.replaceState(null, '', '/')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(['a,b']) }))
+    vi.mocked(uploadDataset).mockReset().mockResolvedValue({
+      dataset_id: 'd1', filename: 'sales_orders_messy.csv', size_bytes: 3,
+      sheets: [{ name: null, detected_header_row: 0, preview: [['a', 'b']] }],
+    } as unknown as UploadResponse)
+    vi.mocked(startProfile).mockResolvedValue({ job_id: 'j1' } as never)
+    vi.mocked(getJob).mockResolvedValue(job({ status: 'done' }))
+    vi.mocked(getProfile).mockResolvedValue({
+      dataset_id: 'd1', source: { filename: 'x.csv' }, row_count: 1, column_count: 0, columns: [], proposals: [],
+      quality: { score_before: 50, score_after: 80 },
+    } as unknown as ProfileResponse)
+    render(<App />)
+    act(() => screen.getByRole('button', { name: 'Clean your file' }).click())
+    act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
+    await wait(0)
+    act(() => screen.getByRole('button', { name: 'Continue' }).click())
+    await wait(2000)
+    await wait(2000)
+    act(() => screen.getByRole('button', { name: 'Back' }).click())
+    await wait(0)
+    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    expect(uploadDataset).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
   })
 })

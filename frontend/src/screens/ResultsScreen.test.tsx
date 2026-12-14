@@ -75,10 +75,10 @@ beforeEach(() => {
 describe('ResultsScreen', () => {
   it('renders scores, tiles, warnings and column new/removed', () => {
     setup(results({ warnings: ['Careful'] }))
-    expect(screen.getByTestId('headline').textContent).toMatch(/60 -> 90\.5.*\+30\.5/)
+    expect(screen.getByTestId('headline').textContent).toMatch(/60 → 90\.5.*\+30\.5/)
     expect(screen.getAllByTestId('tile')).toHaveLength(4)
-    expect(screen.getByText('200 -> 195 (5 removed)')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toMatch(/Careful/)
+    expect(screen.getByText('200 → 195 (5 removed)')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toMatch(/Careful/)
     const rows = screen.getAllByTestId('column-row')
     expect(rows[1].textContent).toMatch(/new/)
     expect(rows[2].textContent).toMatch(/removed/)
@@ -162,8 +162,8 @@ describe('ResultsScreen', () => {
     await waitFor(() => expect(screen.getByText('Showing 1-2 of 2')).toBeTruthy())
     const rows = screen.getAllByTestId('change-row')
     expect(rows).toHaveLength(2)
-    expect(rows[0].textContent).toMatch(/city.*standardize_categories.*Chicago.*CHICAGO.*auto/)
-    expect(rows[1].textContent).toMatch(/day.*parse_dates.*1\/2\/24.*2024-01-02.*approved/)
+    expect(rows[0].textContent).toMatch(/city.*standardize_categories.*Chicago.*CHICAGO.*Automatic/)
+    expect(rows[1].textContent).toMatch(/day.*parse_dates.*1\/2\/24.*2024-01-02.*Approved/)
   })
 
   it('shows an error state', async () => {
