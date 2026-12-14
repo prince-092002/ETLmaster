@@ -7,8 +7,8 @@ New session: read this file and CONTRACT.md first, before anything else.
 ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
 
 ## Current position
-- **Phase:** 1, milestone M6, Part C. Landing file panel and dark theme (2026-12-13), app UI pass (2026-11-28), landing + rename and 2026-11-26 polish are all uncommitted. Not tagged.
-- **Live:** https://data-cleaner-beta.vercel.app, a static site: the engine runs in the visitor's browser (Pyodide). Project `data-cleaner` is connected to GitHub (`main` is production; branch pushes make protected previews).
+- **Phase:** 1, milestone M6, Part C. Landing file panel and dark theme (2026-12-13), app UI pass (2026-11-28), landing + rename and 2026-11-26 polish are committed (0c04ad1), merged to main via PR #1 and live. Not tagged.
+- **Live:** https://etlmaster.vercel.app (renamed 2026-12-13; the old data-cleaner-beta.vercel.app was removed at the owner's request and now returns 404), a static site: the engine runs in the visitor's browser (Pyodide). Project `data-cleaner` is connected to GitHub (`main` is production; branch pushes make protected previews).
 - **Repo:** https://github.com/prince-092002/data-cleaner (private, `main`). Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
 - **Waiting for:** the owner's next instruction. Do not start new work before it.
 
