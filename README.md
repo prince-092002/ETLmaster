@@ -1,111 +1,124 @@
 # ETLmaster
 
-**A browser-based data cleaning and quality auditing application for CSV and Excel files.**
+<p align="center">
+  <img src="docs/screenshots/desktop-1-upload.jpg" alt="ETLmaster upload screen" width="760" />
+</p>
 
-[Open the live application](https://etlmaster.vercel.app) · [View the source code](https://github.com/prince-092002/ETLmaster)
+<h1 align="center">ETLmaster</h1>
 
-ETLmaster helps analysts and operations teams prepare spreadsheet data for reporting and analysis. It profiles a file, identifies common quality issues, applies safe fixes, asks the user to review uncertain changes, and produces traceable outputs.
+<p align="center">
+  <strong>Clean your data. Understand every change. Get analysis-ready files.</strong>
+</p>
 
-## The business problem
+<p align="center">
+  A browser-based data cleaning and quality auditing product for CSV and Excel files.
+</p>
 
-Teams often receive spreadsheets with inconsistent dates, mixed category names, blank rows, duplicate records, malformed numbers, and unclear values. Manual cleanup takes time. It is also hard to repeat and audit.
+<p align="center">
+  <a href="https://etlmaster.vercel.app"><strong>Launch ETLmaster</strong></a>
+  ·
+  <a href="#how-it-works">How it works</a>
+  ·
+  <a href="#quality-and-evaluation">Quality and evaluation</a>
+  ·
+  <a href="#run-locally">Run locally</a>
+</p>
 
-ETLmaster provides a repeatable workflow. It keeps the original upload unchanged and records the changes made to the cleaned copy.
+---
 
-## User workflow
+## Prepare better data, without starting from a blank spreadsheet
 
-1. **Upload** a CSV or XLSX file.
-2. **Profile** the data. Review column details and the baseline quality score.
-3. **Review fixes.** Accept or reject suggestions that need a decision.
-4. **Clean** the file. Follow the processing status.
-5. **Review results.** Compare quality scores and inspect the change log.
-6. **Download** the cleaned file, HTML report, YAML recipe, and change log.
+ETLmaster turns a messy CSV or Excel file into a cleaner, reviewable dataset. It profiles the file, detects common quality issues, applies safe transformations, and gives you control over changes that need a human decision.
 
-## Cleaning capabilities
+**Upload → Profile → Review → Clean → Export**
 
-The engine applies ten rules:
+<sub>Built for analysts and teams who need dependable spreadsheet data before reporting, reconciliation, or analysis.</sub>
 
-| Rule | What it does |
+## Why ETLmaster exists
+
+Data preparation can take a meaningful share of an analyst's week. In Alteryx's 2025 *State of Data Analysts in the Age of AI* survey of 1,400 respondents, analysts reported spending an average of 10–11 hours per week collecting and preparing data. The report also found that 46% cited data quality issues as a preparation challenge, while 76% still used spreadsheets to clean and prepare data.
+
+A 2023 peer-reviewed review in *SN Computer Science* describes data preparation as a labor-intensive step and reviews the profiling, matching, mapping, format transformation, and repair capabilities used by data-preparation systems.
+
+ETLmaster focuses on one practical part of that workflow: cleaning and quality-checking individual CSV and Excel files. It aims to reduce repetitive manual cleanup while keeping the user in control. It does not claim to eliminate all preparation work or guarantee a specific time saving.
+
+**Research notes:** The Alteryx survey is vendor-published research. The 80% figure sometimes cited in data-preparation discussions comes from earlier survey evidence referenced by the 2023 review; it is not a universal or current estimate for every analyst.
+
+- [Alteryx — 2025 State of Data Analysts in the Age of AI (PDF)](https://media.bitpipe.com/io_32x/io_326741/item_2884688/2025-state-of-data-analysts-in-the-age-of-ai-en.pdf)
+- [Fernandes et al. (2023) — Data Preparation: A Technological Perspective and Review](https://link.springer.com/article/10.1007/s42979-023-01828-8)
+
+## Product capabilities
+
+| Capability | What you can do |
 |---|---|
-| Header normalization | Standardizes column names and resolves duplicate or empty headers. |
-| Empty row and column removal | Removes rows or columns that contain no usable values. |
-| Text normalization | Trims whitespace and removes common hidden or formatting characters. |
-| Null-token standardization | Converts configured values such as N/A, null, and TBD to missing values. |
-| Numeric conversion | Standardizes numeric values, including currency symbols, thousands separators, percentages, and negative amounts in parentheses. |
-| Date parsing | Converts recognizable dates to a consistent format and asks for a decision when the date order is ambiguous. |
-| Boolean standardization | Converts supported yes/no and true/false variants to true or false. |
-| Exact duplicate removal | Keeps the first occurrence of an identical row. |
-| Category standardization | Groups clear spelling variants and proposes uncertain abbreviation or typo matches for review. |
-| Outlier flagging | Adds a flag for statistical outliers. It does not change the original numeric value. |
+| **Data profiling** | Inspect row counts, column details, detected patterns, and baseline quality before changing the file. |
+| **Guided cleaning** | Apply documented rules for text, nulls, numbers, dates, booleans, duplicates, headers, and categories. |
+| **Human review** | Approve or reject uncertain suggestions instead of allowing the engine to guess. |
+| **Outlier flagging** | Identify unusual numeric values without silently replacing the original values. |
+| **Quality comparison** | Compare before-and-after quality measures after a cleaning run. |
+| **Change history** | Inspect a filterable log of the changes made by the engine. |
+| **Exportable results** | Download the cleaned file, HTML report, YAML recipe, and CSV change log. |
 
-The engine uses three action modes: automatic fixes, user-approved suggestions, and flags. The rules and their decision logic are defined in the [technical contract](docs/CONTRACT.md).
+## How it works
 
-## Evaluation
+### 1. Upload your file
+Choose a CSV or XLSX file. Select a worksheet or header row when required.
 
-The evaluation uses generated files with known injected errors. The held-out batch uses a different random seed and includes a store dataset with region abbreviations that were not used during tuning.
+### 2. Profile the data
+Review the file structure, column details, detected patterns, and starting quality score.
 
-| Held-out synthetic test | Result |
+### 3. Review proposed changes
+ETLmaster separates actions into three modes:
+
+- **Automatic:** apply a supported, deterministic correction.
+- **Suggestion:** show an uncertain change for user approval.
+- **Flag:** identify an issue without changing the source value.
+
+### 4. Clean and validate
+Run the cleaning rules. Review the resulting quality measures and the change log.
+
+### 5. Export your outputs
+Download the cleaned CSV or XLSX, HTML report, YAML recipe, and change log.
+
+## Cleaning rules
+
+ETLmaster currently includes ten rule groups:
+
+1. **Header normalization** — standardize column names and resolve empty or duplicate headers.
+2. **Empty row and column removal** — remove rows or columns with no usable values.
+3. **Text normalization** — trim whitespace and remove common hidden or formatting characters.
+4. **Null-token standardization** — normalize configured tokens such as N/A, null, and TBD.
+5. **Numeric conversion** — handle currency symbols, thousands separators, percentages, and negative values in parentheses.
+6. **Date parsing** — standardize recognizable dates and request a decision when date order is ambiguous.
+7. **Boolean standardization** — normalize supported yes/no and true/false values.
+8. **Exact duplicate removal** — keep the first occurrence of an identical row.
+9. **Category standardization** — group clear spelling variants and ask for review when a match is uncertain.
+10. **Outlier flagging** — flag statistical outliers without changing the original numeric value.
+
+See the [engine contract](docs/CONTRACT.md) for rule behavior and implementation details.
+
+## Quality and evaluation
+
+The engine was evaluated with synthetic files that contain known, injected errors. The held-out test batch used a different random seed and included store-region abbreviations that were not used during tuning.
+
+| Held-out test measure | Result |
 |---|---:|
 | Injected errors | 3,474 |
-| Detection recall | 96.7% |
-| Cell-level detection recall | 80.9% |
-| Fix recall | 69.1% |
-| Precision | 100% |
-| Damaged cells across 7,281 checked cells | 0 |
+| Detection recall | **96.7%** |
+| Cell-level detection recall | **80.9%** |
+| Fix recall | **69.1%** |
+| Precision | **100%** |
+| Damaged cells across 7,281 compared cells | **0** |
 
-**How to read these results:** Detection recall includes errors found at either the cell or column level. Fix recall is lower because the engine cannot recreate deleted values, cannot safely guess ambiguous dates, and leaves uncertain values unchanged. These are measured results from the test set, not a claim that every real-world data issue will be fixed.
+**Interpretation matters:** Detection recall includes issues identified at either cell or column level. Fix recall is lower because missing values cannot be reconstructed, ambiguous dates need a user decision, and uncertain values are left unchanged. These are controlled test results. They are not a guarantee of performance on every external dataset.
 
-A separate run on the public Chicago Food Inspections dataset increased the overall quality score from 95.7 to 99.4. That dataset has no ground-truth labels, so this is a before-and-after score comparison, not an accuracy measurement. See the [evaluation results](evaluation/RESULTS.md).
+A separate run on the public Chicago Food Inspections dataset increased the overall quality score from 95.7 to 99.4. That dataset has no ground-truth labels. This is a before-and-after score comparison, not an accuracy result.
 
-## Architecture
+See [evaluation methodology and results](evaluation/RESULTS.md).
 
-### Current live deployment
+## Product screenshots
 
-The live site is a static Vercel application. React and TypeScript provide the interface. A Web Worker runs the Python cleaning engine in the browser through Pyodide. The uploaded file contents are passed to that worker and are not sent to the ETLmaster API.
-
-The current live upload limit is **20 MB**. Files and results remain in the active browser session. Refreshing or closing the tab clears the current run.
-
-### Local server mode
-
-The repository also retains a FastAPI backend. It supports local server-mode development and API tests. In this mode, the frontend calls the API, and the backend calls the same Python engine through its pipeline interface.
-
-~~~text
-Live browser mode
-React + TypeScript
-        |
-        v
-Web Worker + Pyodide
-        |
-        v
-Browser adapter
-        |
-        v
-Python cleaning engine
-
-Local server mode
-React + TypeScript
-        |
-        v
-FastAPI backend
-        |
-        v
-Python cleaning engine
-~~~
-
-## Technology
-
-| Area | Tools |
-|---|---|
-| Cleaning engine | Python 3.12, Polars, openpyxl, Pydantic, PyYAML |
-| Browser runtime | Pyodide, Web Workers, WebAssembly |
-| Frontend | React, TypeScript, Vite, Tailwind CSS |
-| Local API | FastAPI, SQLModel, SQLite or PostgreSQL configuration |
-| Testing | pytest, Vitest, React Testing Library |
-| Deployment | Vercel static hosting, GitHub Actions |
-
-## Screenshots
-
-| Upload and file check | Data profile |
+| Upload | Data profile |
 |---|---|
 | ![Upload screen](docs/screenshots/desktop-1-upload.jpg) | ![Profile screen](docs/screenshots/desktop-2-profile.jpg) |
 
@@ -113,13 +126,36 @@ Python cleaning engine
 |---|---|
 | ![Suggested fixes screen](docs/screenshots/desktop-3-fixes.jpg) | ![Results screen](docs/screenshots/desktop-5-results.jpg) |
 
-| Downloads | Mobile upload |
+| Downloads | Mobile experience |
 |---|---|
 | ![Downloads screen](docs/screenshots/desktop-6-downloads.jpg) | ![Mobile screen](docs/screenshots/mobile-1-upload.jpg) |
 
+## Privacy and deployment
+
+The live application is a static Vercel site. React and TypeScript provide the interface. A Web Worker runs the Python cleaning engine in the browser through Pyodide.
+
+- Uploaded file contents are processed in the browser. They are not sent to the ETLmaster API in the live browser mode.
+- The hosted application supports files up to **20 MB**.
+- The active dataset and results stay in the current browser session.
+- Refreshing or closing the tab clears the current run.
+- The repository also retains a FastAPI server mode for local development and API tests. Its default upload limit is 50 MB.
+
+Do not use the hosted browser version for files that your organization's policy does not permit you to process in a browser session.
+
+## Technology
+
+| Layer | Stack |
+|---|---|
+| Cleaning engine | Python 3.12, Polars, openpyxl, Pydantic, PyYAML |
+| Browser runtime | Pyodide, Web Workers, WebAssembly |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Local API mode | FastAPI, SQLModel |
+| Testing | pytest, Vitest, React Testing Library |
+| Deployment and CI | Vercel, GitHub Actions |
+
 ## Run locally
 
-Requirements: Python 3.12 and Node.js 24.
+**Requirements:** Python 3.12 and Node.js 24.
 
 Create and activate a virtual environment:
 
@@ -153,8 +189,6 @@ npm ci
 npm run dev
 ~~~
 
-Open the local Vite address shown in the terminal. The development frontend proxies API calls to the local FastAPI service.
-
 To build and preview the browser-based version:
 
 ~~~bash
@@ -164,9 +198,7 @@ npm run build:browser
 npm run preview
 ~~~
 
-The local server mode accepts files up to 50 MB by default. The hosted browser version has a 20 MB limit.
-
-## Tests and continuous integration
+## Project quality checks
 
 Run the Python tests from the repository root:
 
@@ -182,37 +214,21 @@ npm test
 npm run build
 ~~~
 
-GitHub Actions runs the Python test suite and the frontend tests and build on pushes and pull requests.
-
-## Repository structure
-
-| Path | Purpose |
-|---|---|
-| backend/ | FastAPI routes, jobs, storage, and local server-mode services. |
-| browser/ | Adapter and compatibility shims used by the browser runtime. |
-| engine/ | Reusable Python cleaning engine, profiling, rules, reports, and pipeline. |
-| frontend/ | React application, screens, state, API clients, and Web Worker. |
-| tests/ | Python engine, browser adapter, API, and frontend tests. |
-| sample_data/ | Synthetic test files, ground truth, demo files, and a public dataset. |
-| evaluation/ | Evaluation scripts, results, hand-check notes, and performance measurements. |
-| docs/ | Business requirements, user stories, process maps, technical contract, and architecture decisions. |
-| .github/workflows/ | Automated test and build workflow. |
-
-## Current limitations
-
-- The hosted application supports files up to 20 MB. Local server mode supports up to 50 MB by default.
-- The browser version keeps the active dataset and results in memory. A page refresh or closed tab loses the current run.
-- The browser loads the Pyodide runtime and required packages when it starts. An internet connection is required for this load.
-- Ambiguous dates and uncertain category matches require user review. Missing source values cannot be reconstructed.
-- The product does not include user accounts, shared workspaces, external database connectors, or AI-generated cleaning decisions.
+GitHub Actions runs the Python test suite and frontend tests and build on pushes and pull requests.
 
 ## Project documentation
 
-- [Business requirements](docs/BRD.md)
+- [Product requirements](docs/BRD.md)
 - [User stories and acceptance criteria](docs/USER_STORIES.md)
-- [Process maps](docs/PROCESS_MAPS.md)
+- [Product workflows](docs/PROCESS_MAPS.md)
 - [Engine and API contract](docs/CONTRACT.md)
 - [Hosting architecture decision](docs/ADR-hosting-vercel.md)
 - [Evaluation results](evaluation/RESULTS.md)
 - [Timing and memory measurements](evaluation/TIMING.md)
-- [Public sample dataset notes](sample_data/DATASETS.md)
+- [Sample data notes](sample_data/DATASETS.md)
+
+---
+
+<p align="center">
+  <strong>ETLmaster — from raw spreadsheets to reviewable, analysis-ready data.</strong>
+</p>
