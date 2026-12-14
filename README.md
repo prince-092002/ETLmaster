@@ -34,7 +34,6 @@ ETLmaster turns a messy CSV or Excel file into a cleaner, reviewable dataset. It
 
 <sub>Built for analysts and teams who need dependable spreadsheet data before reporting, reconciliation, or analysis.</sub>
 
-## Why ETLmaster exists
 
 Data preparation can take a meaningful share of an analyst's week. In Alteryx's 2025 *State of Data Analysts in the Age of AI* survey of 1,400 respondents, analysts reported spending an average of 10–11 hours per week collecting and preparing data. The report also found that 46% cited data quality issues as a preparation challenge, while 76% still used spreadsheets to clean and prepare data.
 
