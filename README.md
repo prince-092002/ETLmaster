@@ -1,7 +1,7 @@
 # ETLmaster
 
 <p align="center">
-  <img src="assets/screenshots/desktop-1-upload.jpg" alt="ETLmaster upload screen" width="760" />
+  <img src="assets/screenshots/desktop-0-landing.jpg" alt="ETLmaster landing page" width="760" />
 </p>
 
 <h1 align="center">ETLmaster</h1>
