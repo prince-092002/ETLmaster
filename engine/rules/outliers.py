@@ -26,7 +26,8 @@ class FlagOutliers(Rule):
         if flag_col in df.columns:
             return df, []
         values = df.get_column(column).to_list()
-        numbers = [P.parse_number(v).value if v is not None and P.parse_number(v) else None for v in values]
+        nums = P.parse_numbers(v for v in values if v is not None)   # same reading as coerce_numeric
+        numbers = [nums[v].value if v in nums else None for v in values]
         present = [x for x in numbers if x is not None]
         if len(present) < OUTLIER_MIN_VALUES:
             return df, []

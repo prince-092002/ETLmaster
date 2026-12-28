@@ -52,7 +52,7 @@ def to_plan(recipe: Recipe) -> ApprovedPlan:
 
 
 def dumps(recipe: Recipe) -> str:
-    return yaml.safe_dump(recipe.model_dump(mode="json"), sort_keys=False, allow_unicode=True)
+    return yaml.safe_dump(recipe.model_dump(mode="json", exclude={"source": {"warnings"}}), sort_keys=False, allow_unicode=True)
 
 
 def save(recipe: Recipe, path: Path) -> None:

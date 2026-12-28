@@ -32,6 +32,7 @@ class SourceInfo(BaseModel):
     delimiter: str | None = None
     sheet: str | None = None
     header_row: int = 0
+    warnings: list[str] = Field(default_factory=list)   # reading problems, user-safe
 
 
 class ColumnQuality(BaseModel):
