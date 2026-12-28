@@ -115,7 +115,8 @@ def test_outlier_flags_do_not_read_a_blocked_comma_as_thousands():
 def test_out_of_range_utc_offset_is_not_a_date():
     from engine import parsing as P
 
-    for bad in ("2024-01-13T23:00:00+99:99", "2024-01-13T23:00:00+05:60", "2024-01-13T23:00:00+15:00"):
+    for bad in ("2024-01-13T23:00:00+99:99", "2024-01-13T23:00:00+05:60", "2024-01-13T23:00:00+15:00",
+                "2024-01-13T23:00:00+14:30", "2024-01-13T23:00:00-13:00", "2024-01-13T23:00:00-12:30"):
         assert P.parse_date(bad) is None, bad
     for good in ("2024-01-13T23:00:00+14:00", "2024-01-13T23:00:00-12:00", "2024-01-13T23:00:00+05:30"):
         assert P.parse_date(good).to_iso() == good
