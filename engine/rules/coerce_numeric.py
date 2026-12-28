@@ -24,7 +24,7 @@ def to_plain_number(value: str, decimals: int | None = None) -> str:
 
 class CoerceNumeric(Rule):
     id = "coerce_numeric"
-    version = "1.1.0"
+    version = "1.2.0"
     default_mode = "auto"
     severity = "high"
     label = "Convert to plain numbers"
@@ -45,15 +45,22 @@ class CoerceNumeric(Rule):
     def prepare(self, df, column, params):
         """Money columns (any value written with a currency symbol) are written with 2 decimals."""
         values = df.get_column(column).drop_nulls().to_list()
-        if any((p := P.parse_number(v)) and any(c in p.style for c in "$£€") for v in values):
+        if any(c in p.style for p in P.parse_numbers(values).values() for c in "$£€"):
             return {**params, "decimals": 2}, None
         return params, None
 
     def left_alone(self, df, column, params):
         counts = value_counts(df, column)
-        reasons = {v: "Not a number, so it is kept as written." for v in counts if P.parse_number(v) is None}
+        nums = P.parse_numbers(counts)
+        blocked = P.has_decimal_comma(counts)
+        reasons = {
+            v: "The comma may be a decimal comma, so it is kept as written." if blocked and "," in v
+            else "Not a number, so it is kept as written."
+            for v in counts if v not in nums
+        }
         return left_alone_list(counts, reasons)
 
     def apply(self, df, column, params):
         decimals = params.get("decimals")
-        return self.map_values(df, column, lambda v: to_plain_number(v, decimals))
+        nums = P.parse_numbers(df.get_column(column).drop_nulls().to_list())
+        return self.map_values(df, column, lambda v: to_plain_number(v, decimals) if v in nums else v)

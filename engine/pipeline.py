@@ -199,7 +199,8 @@ def build_plan(profile: DatasetProfile, decisions: Decisions) -> ApprovedPlan:
                 proposal_id=prop.id,
             )
         )
-    return ApprovedPlan(source=profile.source, steps=steps)
+    # reading warnings describe one read of one file; they are not part of the plan or the recipe
+    return ApprovedPlan(source=profile.source.model_copy(update={"warnings": []}), steps=steps)
 
 
 # --------------------------------------------------------------------------- clean
@@ -248,13 +249,36 @@ def _typed(value: str | None, itype: str):
     return value
 
 
+def _formula_warning(table: pl.DataFrame) -> str | None:
+    """clean.csv is kept faithful, so say when a spreadsheet program may run some of it."""
+    def risky(e: pl.Expr) -> pl.Expr:
+        return (e.str.contains(r"^[=+\-@]") & ~e.str.contains(P.PLAIN_NUMBER_RE.pattern)).sum()
+
+    n = sum(table.select(risky(pl.all())).row(0))
+    n += pl.select(risky(pl.lit(pl.Series(table.columns, dtype=pl.String)))).item()
+    if not n:
+        return None
+    start, them = ("cell starts", "it") if n == 1 else ("cells start", "them")
+    return (f"{n} {start} with =, +, - or @. A spreadsheet program may treat {them} as "
+            f"formulas when it opens clean.csv; clean.xlsx stores {them} as plain text.")
+
+
 def _write_xlsx(df: pl.DataFrame, types: dict[str, str], path: Path, money: set[str] = frozenset()) -> None:
     from openpyxl import Workbook
     from openpyxl.cell import WriteOnlyCell
 
     wb = Workbook(write_only=True)
     ws = wb.create_sheet("clean")
-    ws.append(df.columns)
+
+    def text(value):
+        # openpyxl reads "=..." as a formula and "#N/A" and friends as errors; force a string cell.
+        if isinstance(value, str) and value.startswith(("=", "#")):
+            cell = WriteOnlyCell(ws, value=value)
+            cell.data_type = "s"
+            return cell
+        return value
+
+    ws.append([text(c) for c in df.columns])
     kinds = [types.get(c, "text") for c in df.columns]
     is_money = [c in money for c in df.columns]
     for row in df.iter_rows():
@@ -265,7 +289,7 @@ def _write_xlsx(df: pl.DataFrame, types: dict[str, str], path: Path, money: set[
                 cell = WriteOnlyCell(ws, value=float(value))
                 cell.number_format = "0.00"            # money: shown with 2 decimals
                 value = cell
-            cells.append(value)
+            cells.append(text(value))
         ws.append(cells)
     wb.save(path)
 
@@ -327,7 +351,7 @@ def clean(
 
     # Steps name columns by their tidy name; map that to the current dataframe column.
     current = {col.name: raw for col, raw in zip(before.columns, [c for c in df.columns if c != ROW_ID])}
-    warnings: list[str] = []
+    warnings: list[str] = list(loaded.source.warnings)   # reading problems found at ingest
     steps = approved_plan.steps
     # Change records go to changelog.csv step by step; only counts and a sample stay in memory.
     with _changelog.ChangeLogWriter(out_dir / "changelog.csv", sample_size=_report.SAMPLE_CHANGES) as log:
@@ -383,6 +407,10 @@ def _finish(df, loaded, before, current, warnings, log, approved_plan, out_dir, 
         if c.name not in known
     ]
     summary = _summarise(log, before, after)
+    output = df.drop(ROW_ID)
+    formula_warning = _formula_warning(output)
+    if formula_warning:
+        warnings.append(formula_warning)
     result = CleanResult(
         run_id=run_id,
         before=before.quality,
@@ -394,7 +422,6 @@ def _finish(df, loaded, before, current, warnings, log, approved_plan, out_dir, 
     )
 
     report(88, "Writing files")
-    output = df.drop(ROW_ID)
     output.write_csv(out_dir / "clean.csv")
     money = {current.get(s.column, s.column) for s in steps
              if s.rule_id == "coerce_numeric" and s.params.get("decimals")}

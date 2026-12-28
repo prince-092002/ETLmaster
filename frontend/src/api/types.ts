@@ -120,6 +120,7 @@ export interface SourceInfo {
   delimiter: string | null
   sheet: string | null
   header_row: number
+  warnings?: string[]
 }
 
 export interface DatasetProfile {

@@ -1,4 +1,5 @@
-"""Rule 6: dates become ISO 8601 (YYYY-MM-DD, with THH:MM:SS when a time is present)."""
+"""Rule 6: dates become ISO 8601 (YYYY-MM-DD, with THH:MM:SS when a time is present).
+Fractional seconds and UTC offsets are kept."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from engine.rules.base import Candidate, Rule, columns_with, left_alone_list, va
 
 class ParseDates(Rule):
     id = "parse_dates"
+    version = "1.1.0"
     default_mode = "auto"
     severity = "high"
     label = "Convert dates to ISO 8601"

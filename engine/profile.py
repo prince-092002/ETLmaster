@@ -75,7 +75,7 @@ def profile_column(
     nn = sum(values.values())
     distinct = len(values)
 
-    nums = {v: p for v in values if (p := P.parse_number(v))}
+    nums = P.parse_numbers(values)
     bools = {v: p for v in values if (p := P.parse_bool(v))}
     dates = {v: p for v in values if (p := P.parse_date(v))}
     num_n = sum(values[v] for v in nums)
@@ -140,7 +140,7 @@ def profile_column(
         for v in iso:
             fmts[dates[v].fmt] += values[v]
         consistent_n = max(fmts.values())
-        standard_n = sum(values[v] for v in iso if P.ISO_DATE_RE.match(v))
+        standard_n = sum(values[v] for v in iso if P.ISO_STANDARD_RE.match(v))
         vmin, vmax = min(iso.values()), max(iso.values())
         issue("mixed_types", "high", f"{nn - date_n} values are not dates", nn - date_n)
         if len(fmts) > 1:

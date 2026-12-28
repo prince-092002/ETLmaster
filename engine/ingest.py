@@ -9,6 +9,7 @@ import csv
 import datetime as _dt
 import io
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -17,6 +18,9 @@ import polars as pl
 from engine.errors import IngestError
 from engine.models import FileInspection, SheetInspection, SourceInfo
 from engine.parsing import parse_date, parse_number, unique_column_names
+
+# The default limit (131,072) rejects real long text cells. Largest value a 32-bit C long holds.
+csv.field_size_limit(2**31 - 1)
 
 ROW_ID = "_row_id"
 PREVIEW_ROWS = 10
@@ -102,20 +106,67 @@ def detect_delimiter(text: str) -> str:
         return max(candidates, key=first.count)
 
 
-def _read_csv(path: Path, max_rows: int | None = None) -> tuple[list[Row], str, str]:
+# A properly closed quoted field; possessive so a "" pair is never split to fake a close.
+_QUOTED = re.compile(r'"[^"]*+(?:""[^"]*+)*+"')
+
+
+_NEWLINE = re.compile(r"\r\n?|\n")
+
+
+def _literal_stray_quotes(text: str, delimiter: str) -> tuple[str, list[int]]:
+    """Make csv read unmatched opening quotes as plain text, so they cannot swallow rows.
+
+    A quoted field is stray if it never closes, or runs over a line break and then "closes"
+    in the middle of another field. Returns the repaired text and the affected line numbers.
+    """
+    ends = re.escape(delimiter) + r"\r\n"
+    opening = re.compile(rf'(?<![^{ends}])"')     # a quote where a field starts
+    field_end = re.compile(rf"[{ends}]|\Z")
+    closed = re.compile(rf"[ \t]*(?:[{ends}]|\Z)")   # csv keeps spaces after a closing quote
+    parts: list[str] = []
+    lines: list[int] = []
+    pos = copied = counted = 0
+    line = 1
+    while m := opening.search(text, pos):
+        start = m.start()
+        body = _QUOTED.match(text, start)
+        if body and (closed.match(text, body.end()) or not re.search(r"[\r\n]", body[0])):
+            pos = body.end()
+            continue
+        pos = field_end.search(text, start).start()
+        parts += [text[copied:start], '"', text[start:pos].replace('"', '""'), '"']
+        copied = pos
+        line += len(_NEWLINE.findall(text, counted, start))     # incremental, not from 0 each time
+        counted = start
+        lines.append(line)
+    parts.append(text[copied:])
+    return "".join(parts), lines
+
+
+def _read_csv(path: Path, max_rows: int | None = None) -> tuple[list[Row], str, str, list[str]]:
     data = path.read_bytes()
     if not data.strip():
         raise IngestError("The file is empty.")
     encoding = detect_encoding(data)
     text = data.decode(encoding, errors="replace")
     delimiter = detect_delimiter(text)
+    text, stray = _literal_stray_quotes(text, delimiter)
+    warnings = []
+    if stray:
+        warnings.append(
+            f"An unmatched quotation mark was read as plain text ({len(stray)} found, "
+            f"first on line {stray[0]}). Please check those rows."
+        )
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     rows: list[Row] = []
-    for raw in reader:
-        rows.append([cell if cell != "" else None for cell in raw])
-        if max_rows is not None and len(rows) >= max_rows:
-            break
-    return rows, encoding, delimiter
+    try:
+        for raw in reader:
+            rows.append([cell if cell != "" else None for cell in raw])
+            if max_rows is not None and len(rows) >= max_rows:
+                break
+    except csv.Error as exc:
+        raise IngestError("This CSV file could not be read.") from exc
+    return rows, encoding, delimiter, warnings
 
 
 # --------------------------------------------------------------------------- Excel
@@ -170,14 +221,17 @@ def _excel_raw(cell) -> object:
 
 def _read_excel_sheet(xl, sheet: str, max_rows: int | None = None) -> list[Row]:
     rows: list[Row] = []
-    ws = xl[sheet]
-    ws.reset_dimensions()  # some exporters write a wrong <dimension>; read what is really there
-    for raw in ws.iter_rows(max_row=max_rows):
-        # trailing blank cells are not part of the sheet (the reader pandas used trimmed them too)
-        end = len(raw)
-        while end and (raw[end - 1].value is None or raw[end - 1].value == ""):
-            end -= 1
-        rows.append([_excel_cell(_excel_raw(c)) for c in raw[:end]])
+    try:
+        ws = xl[sheet]
+        ws.reset_dimensions()  # some exporters write a wrong <dimension>; read what is really there
+        for raw in ws.iter_rows(max_row=max_rows):
+            # trailing blank cells are not part of the sheet (the reader pandas used trimmed them too)
+            end = len(raw)
+            while end and (raw[end - 1].value is None or raw[end - 1].value == ""):
+                end -= 1
+            rows.append([_excel_cell(_excel_raw(c)) for c in raw[:end]])
+    except Exception as exc:  # the zip is fine but the sheet XML is not
+        raise IngestError("This Excel file could not be opened.") from exc
     while rows and not rows[-1]:
         rows.pop()
     return rows
@@ -189,8 +243,15 @@ def _filled(row: Row) -> list[str]:
     return [c for c in row if c is not None and c.strip() != ""]
 
 
+_YEAR = re.compile(r"(?:19|20)\d\d")
+
+
 def detect_header_row(rows: list[Row]) -> int:
-    """First row that is well filled and contains only label-like cells (no numbers or dates)."""
+    """First row that is well filled and contains only label-like cells (no numbers or dates).
+
+    Years and dates are labels too (pivot headers), but only on a full-width row, so a
+    "Report date" line above the header is still skipped.
+    """
     sample = rows[:HEADER_SCAN_ROWS]
     counts = sorted(len(_filled(r)) for r in sample if _filled(r))
     if not counts:
@@ -201,8 +262,17 @@ def detect_header_row(rows: list[Row]) -> int:
         cells = _filled(row)
         if len(cells) < need:
             continue
-        if any(parse_number(c) or parse_date(c) for c in cells):
+        dated = [c for c in cells if _YEAR.fullmatch(c.strip()) or parse_date(c)]
+        if any(parse_number(c) for c in cells if c not in dated):
             continue
+        # a blank first cell is the usual pivot-table corner, so it counts towards the width
+        if dated and len(cells) + (not (row[0] or "").strip()) < typical:
+            continue
+        if dated:
+            # a dated line directly above a full row of plain labels is a title, not the header
+            below = next((_filled(r) for r in sample[i + 1:] if _filled(r)), [])
+            if len(below) >= need and not any(parse_number(c) or parse_date(c) for c in below):
+                continue
         return i
     return 0
 
@@ -215,14 +285,14 @@ def inspect(path: Path) -> FileInspection:
     ftype = file_type_of(path)
     sheets: list[SheetInspection] = []
     if ftype == "csv":
-        rows, _, _ = _read_csv(path, max_rows=HEADER_SCAN_ROWS)
+        rows, _, _, _ = _read_csv(path, max_rows=HEADER_SCAN_ROWS)
         with path.open("rb") as fh:
             line_count = sum(chunk.count(b"\n") for chunk in iter(lambda: fh.read(1 << 20), b""))
         sheets.append(_sheet_inspection(None, rows, max(line_count, len(rows))))
     else:
         xl = _excel_file(path)
         try:
-            for name in xl.sheetnames:
+            for name in (ws.title for ws in xl.worksheets):  # chart sheets hold no cells
                 declared = getattr(xl[name], "max_row", None) or 0  # read before the reader resets it
                 rows = _read_excel_sheet(xl, name, max_rows=HEADER_SCAN_ROWS)
                 estimate = max(declared, len(rows))
@@ -261,15 +331,19 @@ def ingest(
     path = Path(path)
     ftype = file_type_of(path)
     encoding = delimiter = None
+    warnings: list[str] = []
     if ftype == "csv":
-        rows, encoding, delimiter = _read_csv(path)
+        rows, encoding, delimiter, warnings = _read_csv(path)
         sheet = None
     else:
         xl = _excel_file(path)
         try:
+            names = [ws.title for ws in xl.worksheets]
+            if not names:
+                raise IngestError("This Excel file has no sheets.")
             if sheet is None:
-                sheet = xl.sheetnames[0]
-            elif sheet not in xl.sheetnames:
+                sheet = names[0]
+            elif sheet not in names:
                 raise IngestError(f'Sheet "{sheet}" was not found in this file.')
             rows = _read_excel_sheet(xl, sheet)
         finally:
@@ -297,7 +371,7 @@ def ingest(
         df=df,
         source=SourceInfo(
             filename=display_name or path.name, file_type=ftype, encoding=encoding, delimiter=delimiter,
-            sheet=sheet, header_row=header_row,
+            sheet=sheet, header_row=header_row, warnings=warnings,
         ),
         source_names=dict(zip(columns, headers)),
     )

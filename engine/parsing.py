@@ -8,6 +8,7 @@ from __future__ import annotations
 import datetime as _dt
 import re
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from rapidfuzz.distance import OSA
@@ -174,6 +175,8 @@ _NUM_RE = re.compile(
     r"\s*(?P<c2>[$£€]?)\s*(?P<pct>%?)$"
 )
 PLAIN_NUMBER_RE = re.compile(r"^-?\d+(\.\d+)?$")
+# "0,125" / "01,500": nobody groups thousands behind a leading zero, so the comma is a decimal comma.
+_DECIMAL_COMMA_RE = re.compile(r"^[\s(+\-$£€]*0\d*,\d+(\.\d+)?[\s)%$£€]*$")
 
 
 @dataclass(frozen=True)
@@ -187,6 +190,8 @@ class NumberParse:
 
 def parse_number(value: str) -> NumberParse | None:
     s = strip_hidden(value)
+    if _DECIMAL_COMMA_RE.match(s):
+        return None
     negative = False
     parens = False
     if len(s) > 2 and s[0] == "(" and s[-1] == ")":
@@ -222,6 +227,18 @@ def parse_number(value: str) -> NumberParse | None:
         leading_zero=len(int_digits) > 1 and int_digits[0] == "0",
         is_integer=not frac,
     )
+
+
+def has_decimal_comma(values: Iterable[str]) -> bool:
+    return any(_DECIMAL_COMMA_RE.match(strip_hidden(v)) for v in values)
+
+
+def parse_numbers(values: Iterable[str]) -> dict[str, NumberParse]:
+    """The numbers in one column: value -> NumberParse. One decimal-comma value anywhere means
+    no comma in the column can be trusted as a thousands separator ("1,500" may be 1.5)."""
+    values = list(values)
+    blocked = has_decimal_comma(values)
+    return {v: p for v in values if (p := parse_number(v)) and not (blocked and "," in v)}
 
 
 def leading_zeros_mean_id(nums: dict[str, NumberParse]) -> bool:
@@ -278,8 +295,8 @@ _MONTHS = {
     for name in names
 }
 _TIME = (
-    r"(?:[T ]\s*(?P<h>\d{1,2}):(?P<mi>\d{2})(?::(?P<sec>\d{2}))?(?:\.\d+)?"
-    r"\s*(?P<ampm>[AaPp][Mm])?\s*(?:Z|[+-]\d{2}:?\d{2})?)?$"
+    r"(?:[T ]\s*(?P<h>\d{1,2}):(?P<mi>\d{2})(?::(?P<sec>\d{2})(?P<fraction>\.\d+)?)?"
+    r"\s*(?P<ampm>[AaPp][Mm])?\s*(?P<offset>Z|[+-]\d{2}:?\d{2})?)?$"
 )
 _ISO_RE = re.compile(r"^(?P<y>\d{4})(?P<sep>[-/.])(?P<m>\d{1,2})(?P=sep)(?P<d>\d{1,2})" + _TIME)
 _NUMERIC_RE = re.compile(
@@ -292,7 +309,9 @@ _DMY_TEXT_RE = re.compile(
 _MDY_TEXT_RE = re.compile(
     r"^(?P<mon>[A-Za-z]{3,9})\.?\s+(?P<d>\d{1,2})(?:st|nd|rd|th)?,?\s+(?P<y>\d{4})" + _TIME
 )
-ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$")
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?$")     # safe as an Excel date
+# Also standard, but stays text in xlsx: Excel has no time zones and would lose precision.
+ISO_STANDARD_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$")
 
 
 @dataclass(frozen=True)
@@ -303,6 +322,7 @@ class DateParse:
     a: int                          # iso/text: month. numeric: first number
     b: int                          # iso/text: day.   numeric: second number
     time: tuple[int, int, int] | None
+    suffix: str = ""                # fraction and UTC offset, e.g. ".100Z" or "+05:30"
 
     @property
     def has_time(self) -> bool:
@@ -319,7 +339,7 @@ class DateParse:
             return None
         if self.time is None:
             return date.isoformat()
-        return f"{date.isoformat()}T{self.time[0]:02d}:{self.time[1]:02d}:{self.time[2]:02d}"
+        return f"{date.isoformat()}T{self.time[0]:02d}:{self.time[1]:02d}:{self.time[2]:02d}{self.suffix}"
 
 
 def _year(text: str) -> int:
@@ -358,12 +378,16 @@ def parse_date(value: str) -> DateParse | None:
         if time is False:
             return None
         suffix = "+time" if time else ""
+        offset = m["offset"] or ""
+        if len(offset) == 5:                                    # +0530 -> +05:30
+            offset = f"{offset[:3]}:{offset[3:]}"
+        tail = (m["fraction"] or "") + offset
         if kind == "iso":
-            parsed = DateParse("iso", f"iso{m['sep']}{suffix}", int(m["y"]), int(m["m"]), int(m["d"]), time)
+            parsed = DateParse("iso", f"iso{m['sep']}{suffix}", int(m["y"]), int(m["m"]), int(m["d"]), time, tail)
         elif kind == "numeric":
             parsed = DateParse(
                 "numeric", f"numeric{m['sep']}{len(m['y'])}{suffix}", _year(m["y"]),
-                int(m["a"]), int(m["b"]), time,
+                int(m["a"]), int(m["b"]), time, tail,
             )
             if parsed.to_iso(True) is None and parsed.to_iso(False) is None:
                 return None
@@ -373,7 +397,7 @@ def parse_date(value: str) -> DateParse | None:
             if month is None:
                 return None
             sig = "text_dmy" if regex is _DMY_TEXT_RE else "text_mdy"
-            parsed = DateParse("text", sig + suffix, _year(m["y"]), month, int(m["d"]), time)
+            parsed = DateParse("text", sig + suffix, _year(m["y"]), month, int(m["d"]), time, tail)
         return parsed if parsed.to_iso() is not None else None
     return None
 
