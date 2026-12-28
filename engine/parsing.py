@@ -360,6 +360,9 @@ def _time(m: re.Match) -> tuple[int, int, int] | None | bool:
         h = h % 12 + (12 if m["ampm"].lower() == "pm" else 0)
     if h > 23 or mi > 59 or sec > 59:
         return False
+    digits = (m["offset"] or "Z").replace(":", "")[1:]
+    if digits and (int(digits[:2]) > 14 or int(digits[2:]) > 59):   # real offsets span -12:00 to +14:00
+        return False
     return (h, mi, sec)
 
 

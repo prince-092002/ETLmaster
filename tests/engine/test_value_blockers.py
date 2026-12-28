@@ -108,3 +108,14 @@ def test_outlier_flags_do_not_read_a_blocked_comma_as_thousands():
     flags = dict(zip(out["w"].to_list(), out["w_outlier_flag"].to_list()))
     assert flags["900"] == "true"
     assert flags["1,500"] is None
+
+
+# --- PR review ---------------------------------------------------------------------------
+
+def test_out_of_range_utc_offset_is_not_a_date():
+    from engine import parsing as P
+
+    for bad in ("2024-01-13T23:00:00+99:99", "2024-01-13T23:00:00+05:60", "2024-01-13T23:00:00+15:00"):
+        assert P.parse_date(bad) is None, bad
+    for good in ("2024-01-13T23:00:00+14:00", "2024-01-13T23:00:00-12:00", "2024-01-13T23:00:00+05:30"):
+        assert P.parse_date(good).to_iso() == good

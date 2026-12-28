@@ -131,16 +131,11 @@ def test_stray_quote_warning_reaches_clean_result(tmp_path):
 # --- judge review, round 2 ---------------------------------------------------------------
 
 def test_closed_multiline_quote_followed_by_a_space_stays_one_row(tmp_path):
-    from engine import ingest
-
     src = tmp_path / "space.csv"
     src.write_text('id,note,x\n1,"line one\nline two" ,x\n2,b,y\n', encoding="utf-8")
     loaded = ingest.ingest(src)
     assert loaded.df.height == 2
     assert loaded.source.warnings == []
-
-
-import pytest
 
 
 @pytest.mark.parametrize("rows, expected", [
@@ -150,8 +145,6 @@ import pytest
     ([["Country", "2022", "2023"], ["US", "10", "20"], ["FR", "11", "21"], ["Total", "see note", "see note"]], 0),
 ])
 def test_dated_title_row_above_a_label_row_is_not_the_header(rows, expected):
-    from engine import ingest
-
     assert ingest.detect_header_row(rows) == expected
 
 
