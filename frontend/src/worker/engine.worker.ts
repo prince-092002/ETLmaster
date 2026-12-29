@@ -64,14 +64,19 @@ def call(op, args_json, progress):
                            "message": "Something went wrong while processing the file."}})
 `
 
+// Pinned so a new PyPI release cannot break the live site; same versions as the Python test suite.
+export const PIP_PACKAGES = ['et-xmlfile==2.0.0', 'openpyxl==3.1.5', 'ftfy==6.3.1']
+
 let py: Py | null = null
 
 async function boot(): Promise<Py> {
   // shortcut: engine files and packages are fetched on every visit (the browser HTTP cache helps), revisit if cold start hurts
   const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`)
   const p: Py = await loadPyodide({ indexURL: PYODIDE_URL })
-  await p.loadPackage(['polars', 'pydantic', 'pyyaml', 'charset-normalizer', 'micropip'])
-  await p.pyimport('micropip').install(['openpyxl', 'ftfy'])
+  await p.loadPackage(['polars', 'pydantic', 'pyyaml', 'charset-normalizer', 'wcwidth', 'micropip'])
+  const micropip = p.pyimport('micropip')
+  // One at a time, in order: a dependency must be locked at its pin before the package that needs it.
+  for (const pkg of PIP_PACKAGES) await micropip.install([pkg])
   const bundle: Record<string, string> = await (await fetch('/py/bundle.json')).json()
   for (const [path, text] of Object.entries(bundle)) {
     const full = `/repo/${path}`
@@ -99,6 +104,7 @@ scope.onmessage = async (e) => {
     if (!py) {
       scope.postMessage({ id, progress: [0, 'Loading the cleaning engine'] })
       py = await (ready ??= boot())
+      scope.postMessage({ id, progress: [0, 'Engine ready'] })
     }
     if (op === 'warm') return scope.postMessage({ id, ok: true, result: {} }) // only boots the engine
     const progress = (pct: number, step: string) => scope.postMessage({ id, progress: [pct, step] })

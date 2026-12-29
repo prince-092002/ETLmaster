@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useReducer, type Dispatch, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
 import { buildSearch, parseUrl } from '@/lib/urlState'
 import type { Decisions, ProfileResponse, ResultsResponse, UploadResponse } from '@/api/types'
 
@@ -33,6 +33,7 @@ export type Action =
   | { type: 'job_finished' }
   | { type: 'results_loaded'; results: ResultsResponse }
   | { type: 'reset' }
+  | { type: 'popstate'; search: string }
 
 export const emptyDecisions: Decisions = { approved: [], rejected: [], edited: [] }
 
@@ -73,7 +74,27 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, results: action.results }
     case 'reset':
       return initialState
+    case 'popstate': {
+      // A running job keeps its own screen; the listener puts its URL back.
+      if (state.jobRunning) return state
+      const u = parseUrl(action.search)
+      if (!u) return { ...state, step: 0 }
+      if (u.datasetId !== state.datasetId) return initFromUrl(action.search)
+      return { ...state, step: u.step === 3 ? 2 : u.step }
+    }
   }
+}
+
+/** Screen changes get a history entry. Processing is replaced so Back never lands on a finished job. */
+export function historyMode(from: number, to: number): 'push' | 'replace' {
+  return from !== to && from !== 3 ? 'push' : 'replace'
+}
+
+function writeUrl(state: AppState, mode: 'push' | 'replace') {
+  const search = buildSearch(state)
+  if (search === window.location.search) return
+  const { pathname, hash } = window.location
+  window.history[`${mode}State`](null, '', `${pathname}${search}${hash}`)
 }
 
 /** Rebuilds the state from `?d=&j=&s=` so a reload or reopened link picks up where it was. */
@@ -89,14 +110,27 @@ const Ctx = createContext<{ state: AppState; dispatch: Dispatch<Action> } | null
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, window.location.search, initFromUrl)
+  const shownStep = useRef(state.step)
   const { step, datasetId, jobId } = state
   useEffect(() => {
-    const search = buildSearch({ step, datasetId, jobId })
-    if (search !== window.location.search) {
-      const { pathname, hash } = window.location
-      window.history.replaceState(null, '', `${pathname}${search}${hash}`)
-    }
+    writeUrl(state, historyMode(shownStep.current, step))
+    shownStep.current = step
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only these three make up the URL
   }, [step, datasetId, jobId])
+  useEffect(() => {
+    const onPop = () => {
+      const { search } = window.location
+      // Hash-only changes (the skip link) also fire popstate.
+      if (search === buildSearch(state)) return
+      const next = reducer(state, { type: 'popstate', search })
+      // Written here so the effect above sees no change and never pushes on Back or Forward.
+      writeUrl(next, next === state ? 'push' : 'replace')
+      shownStep.current = next.step
+      dispatch({ type: 'popstate', search })
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [state])
   return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>
 }
 

@@ -62,6 +62,7 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
   const [busy, setBusy] = useState<null | 'upload' | 'profile'>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [engineLoading, setEngineLoading] = useState(false)
   const [maxMb, setMaxMb] = useState<number | null>(null)
 
   useEffect(() => {
@@ -87,7 +88,7 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
     }
     setBusy('upload')
     try {
-      const res = await uploadDataset(file)
+      const res = await uploadDataset(file, setEngineLoading)
       setUpload(res)
       setSheetIdx(0)
       setHeaderRow(res.sheets[0]?.detected_header_row ?? 0)
@@ -95,6 +96,7 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
       setUpload(null)
       setError(messageOf(e, maxMb))
     } finally {
+      setEngineLoading(false)
       setBusy(null)
     }
   }
@@ -250,7 +252,13 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
           </div>
 
           <div aria-live="polite" className="text-sm">
-            {busy === 'upload' && <p className="text-muted-foreground">Uploading and reading your file…</p>}
+            {busy === 'upload' && (
+              <p className="text-muted-foreground">
+                {engineLoading
+                  ? 'Loading the cleaning engine. The first time takes a few seconds…'
+                  : 'Uploading and reading your file…'}
+              </p>
+            )}
             {busy === 'profile' && <p className="text-muted-foreground">Starting analysis…</p>}
             {error && !(upload && sheet) && (
               <FocusedAlert className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger">

@@ -77,8 +77,9 @@ export function getHealth(): Promise<{ status: string; max_upload_mb: number }> 
   return request('/health')
 }
 
-export function uploadDataset(file: File): Promise<UploadResponse> {
-  if (inBrowser()) return browser.uploadDataset(file)
+/** `onLoading` is called in browser mode only, while a first upload waits for the engine to download. */
+export function uploadDataset(file: File, onLoading?: (loading: boolean) => void): Promise<UploadResponse> {
+  if (inBrowser()) return browser.uploadDataset(file, onLoading)
   const form = new FormData()
   form.append('file', file)
   return request<UploadResponse>('/datasets', { method: 'POST', body: form })

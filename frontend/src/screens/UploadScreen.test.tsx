@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, getHealth, startProfile, uploadDataset } from '@/api/client'
@@ -132,6 +132,21 @@ describe('UploadScreen', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(startProfile).toHaveBeenCalledWith('d1', { sheet: 'B', header_row: 2 }))
+  })
+
+  it('says the engine is loading while the first upload waits for it', async () => {
+    let onLoading!: (loading: boolean) => void
+    vi.mocked(uploadDataset).mockImplementation((_file, cb) => {
+      onLoading = cb!
+      return new Promise(() => {})
+    })
+    const user = setup()
+    await user.upload(input(), new File(['x'], 'a.csv'))
+    expect(screen.getByText('Uploading and reading your file…')).toBeInTheDocument()
+    act(() => onLoading(true))
+    expect(screen.getByText('Loading the cleaning engine. The first time takes a few seconds…')).toBeInTheDocument()
+    act(() => onLoading(false))
+    expect(screen.getByText('Uploading and reading your file…')).toBeInTheDocument()
   })
 
   it('sample button uploads the fetched file', async () => {

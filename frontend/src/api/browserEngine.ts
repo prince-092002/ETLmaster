@@ -87,9 +87,15 @@ export async function getHealth(): Promise<{ status: string; max_upload_mb: numb
   return { status: 'ok', max_upload_mb: 20 }
 }
 
-export async function uploadDataset(file: File): Promise<UploadResponse> {
+export async function uploadDataset(file: File, onLoading?: (loading: boolean) => void): Promise<UploadResponse> {
   const data = new Uint8Array(await file.arrayBuffer())
-  const r = await call('upload', { name: file.name, data }, undefined, [data.buffer])
+  const r = await call(
+    'upload',
+    { name: file.name, data },
+    // The worker reports progress on an upload only while it is still booting the engine.
+    (_pct, step) => onLoading?.(step === 'Loading the cleaning engine'),
+    [data.buffer],
+  )
   const up = r.result as UploadResponse
   for (const old of datasets) { // the worker keeps one dataset only, so earlier ones are gone
     forget(old)
