@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
+import math
+
 import polars as pl
 
 from engine import parsing as P
+from engine.errors import PlanError
 from engine.profile import OUTLIER_MIN_VALUES, iqr_bounds
 from engine.rules.base import OUTLIER_SUFFIX, ROW_ID, Candidate, Rule, columns_with
+
+
+def sensitivity(k) -> float:
+    """The user-editable k as a number; numeric strings count, booleans do not."""
+    try:
+        value = math.nan if isinstance(k, bool) else float(k)
+    except (TypeError, ValueError, OverflowError):
+        value = math.nan
+    if not (math.isfinite(value) and value > 0):
+        raise PlanError("Outlier sensitivity must be a number greater than 0.")
+    return value
 
 
 class FlagOutliers(Rule):
@@ -31,7 +45,7 @@ class FlagOutliers(Rule):
         present = [x for x in numbers if x is not None]
         if len(present) < OUTLIER_MIN_VALUES:
             return df, []
-        low, high = iqr_bounds(present, float(params.get("k", 1.5)))
+        low, high = iqr_bounds(present, sensitivity(params.get("k", 1.5)))
         flags = [None if x is None else ("true" if x < low or x > high else "false") for x in numbers]
         if "true" not in flags:
             return df, []

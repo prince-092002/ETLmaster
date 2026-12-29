@@ -145,3 +145,18 @@ def test_new_upload_drops_earlier_datasets():
     assert code_of(adapter.get_profile, first) == (404, "not_found")
     assert not folder.exists()
     assert list(adapter._datasets) == [second]
+
+
+def test_bad_outlier_k_is_refused_the_same_way(api):
+    data = ("amount\n" + "\n".join(str(v) for v in [*range(10, 40), 999]) + "\n").encode()
+    b_id = api.post("/api/datasets", files={"file": ("k.csv", io.BytesIO(data))}).json()["dataset_id"]
+    api.post(f"/api/datasets/{b_id}/profile", json={})
+    a_id = adapter.upload("k.csv", data)["dataset_id"]
+    prop = next(p for p in adapter.profile(a_id)["proposals"] if p["rule_id"] == "flag_outliers")
+    for k in ["", None, "abc", 0, -1]:
+        body = {"edited": [{"id": prop["id"], "params": {"k": k}}]}
+        error = api.post(f"/api/datasets/{b_id}/clean", json=body).json()["error"]
+        with pytest.raises(AdapterError) as got:
+            adapter.clean(a_id, json.dumps(body))
+        assert (got.value.status, got.value.code) == (400, "invalid_request") == (400, error["code"]), k
+        assert got.value.message == error["message"] == "Outlier sensitivity must be a number greater than 0."

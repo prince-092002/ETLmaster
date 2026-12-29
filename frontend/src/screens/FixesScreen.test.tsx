@@ -221,6 +221,42 @@ describe('FixesScreen', () => {
     expect(reject).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('keeps choices when the screen is left and shown again (browser Back, then Forward)', async () => {
+    const u = userEvent.setup()
+    function Remount() {
+      const [n, setN] = useState(0)
+      return (
+        <>
+          <button onClick={() => setN(n + 1)}>remount</button>
+          <Seeded key={n} />
+        </>
+      )
+    }
+    // Seeds once, then shows a fresh FixesScreen each time the key changes.
+    let seeded = false
+    function Seeded() {
+      const { dispatch } = useAppState()
+      const [ready, setReady] = useState(seeded)
+      useEffect(() => {
+        if (seeded) return
+        seeded = true
+        dispatch({ type: 'uploaded', upload: { dataset_id: 'd1' } as UploadResponse })
+        dispatch({ type: 'profile_loaded', profile })
+        setReady(true)
+      }, [dispatch])
+      return ready ? <FixesScreen /> : null
+    }
+    render(
+      <AppStateProvider>
+        <Remount />
+      </AppStateProvider>,
+    )
+    await u.click(within(card('Dedupe')).getByRole('button', { name: 'Reject' }))
+    await u.click(screen.getByRole('button', { name: 'remount' }))
+    expect(status('Dedupe')).toBe('Rejected')
+    expect(status('Auto fix')).toBe('Approved')
+  })
+
   it('approve all safe skips destructive, flag-only, categories and ambiguous dates', async () => {
     const u = userEvent.setup()
     setup()
@@ -260,6 +296,31 @@ describe('FixesScreen', () => {
       rejected: [],
       edited: [{ id: 'b', params: { dayfirst: true } }],
     })
+  })
+
+  it('does not save an outlier sensitivity that is empty, zero or negative', async () => {
+    proposals.push(prop({ id: 'o', title: 'Outlier k', params: { k: 1.5 }, editable_params: ['k'] }))
+    try {
+      const u = userEvent.setup()
+      setup()
+      await u.click(within(card('Outlier k')).getByRole('button', { name: 'Edit' }))
+      const k = screen.getByLabelText(/Outlier sensitivity/)
+      const save = screen.getByRole('button', { name: 'Save and approve' })
+      for (const bad of ['', '0', '-2']) {
+        await u.clear(k)
+        if (bad) await u.type(k, bad)
+        expect(save).toBeDisabled()
+        expect(k).toHaveAttribute('aria-invalid', 'true')
+        expect(k).toHaveAccessibleDescription('Enter a number greater than 0.')
+      }
+      await u.clear(k)
+      await u.type(k, '3')
+      expect(save).toBeEnabled()
+      expect(k).toHaveAttribute('aria-invalid', 'false')
+      expect(screen.queryByText('Enter a number greater than 0.')).not.toBeInTheDocument()
+    } finally {
+      proposals.pop()
+    }
   })
 
   it('Start cleaning sends decisions and moves to processing', async () => {

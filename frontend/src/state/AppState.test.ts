@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UploadResponse } from '@/api/types'
-import { initFromUrl, initialState, reducer } from './AppState'
+import { historyMode, initFromUrl, initialState, reducer, type AppState } from './AppState'
 
 const upload: UploadResponse = {
   dataset_id: 'd1',
@@ -50,5 +50,41 @@ describe('app reducer', () => {
 
   it('starts fresh without usable URL ids', () => {
     expect(initFromUrl('')).toEqual(initialState)
+  })
+})
+
+describe('browser Back and Forward', () => {
+  const kept = {
+    ...initialState,
+    step: 2,
+    datasetId: 'd1',
+    upload,
+    jobId: 'j1',
+    decisions: { approved: ['a'], rejected: [], edited: [] },
+  }
+  const pop = (state: AppState, search: string) => reducer(state, { type: 'popstate', search })
+
+  it('changes only the step for the same dataset', () => {
+    expect(pop(kept, '?d=d1&j=j1&s=profile')).toEqual({ ...kept, step: 1 })
+    expect(pop(kept, '')).toEqual({ ...kept, step: 0 })
+  })
+
+  it('does not open Processing without a running job', () => {
+    expect(pop(kept, '?d=d1&j=j1&s=processing').step).toBe(2)
+  })
+
+  it('stays put while a job is running', () => {
+    const running = { ...kept, step: 3, jobRunning: true }
+    expect(pop(running, '?d=d1&s=fixes')).toBe(running)
+  })
+
+  it('restores from the URL for another dataset', () => {
+    expect(pop(kept, '?d=d2&s=fixes')).toEqual(initFromUrl('?d=d2&s=fixes'))
+  })
+
+  it('pushes on a step change, except when leaving Processing', () => {
+    expect(historyMode(1, 2)).toBe('push')
+    expect(historyMode(2, 2)).toBe('replace')
+    expect(historyMode(3, 4)).toBe('replace')
   })
 })

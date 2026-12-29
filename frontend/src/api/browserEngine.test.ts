@@ -63,6 +63,18 @@ describe('browser engine', () => {
     expect((requests[0].args.data as Uint8Array).length).toBe(3)
   })
 
+  it('says when an upload is waiting for the engine to load, then that it is loaded', async () => {
+    handler = (req, emit) => {
+      emit({ id: req.id, progress: [0, 'Loading the cleaning engine'] })
+      emit({ id: req.id, progress: [0, 'Engine ready'] })
+      emit({ id: req.id, ok: true, result: upload })
+    }
+    const e = await load()
+    const onLoading = vi.fn()
+    await e.uploadDataset(new File(['a'], 'a.csv'), onLoading)
+    expect(onLoading.mock.calls).toEqual([[true], [false]])
+  })
+
   it('runs a profile job: queued at once, progress, then done with the profile', async () => {
     let finish!: () => void
     handler = (req, emit) => {

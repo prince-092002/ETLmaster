@@ -34,6 +34,7 @@ from engine.models import (
     ProposalSample,
 )
 from engine.rules.base import ROW_ID, Rule, proposal_id, resolve_mode
+from engine.rules.outliers import sensitivity
 from engine.rules.registry import ORDER, RULES, RULES_BY_ID
 
 ProgressFn = Callable[[int, str], None]
@@ -186,6 +187,8 @@ def build_plan(profile: DatasetProfile, decisions: Decisions) -> ApprovedPlan:
             if not_allowed:
                 raise PlanError(f'"{sorted(not_allowed)[0]}" cannot be edited for this suggestion.')
             params.update(edits[prop.id])
+            if "k" in edits[prop.id]:            # refuse a bad number now, not halfway through the run
+                sensitivity(params["k"])
             if "mapping" in edits[prop.id]:      # values the user added or retargeted: logged as user choices
                 original = prop.params.get("mapping", {})
                 params["user_chosen"] = sorted(v for v, t in params["mapping"].items() if original.get(v) != t)

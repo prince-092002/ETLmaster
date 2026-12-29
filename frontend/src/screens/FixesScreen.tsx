@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, Check, Layers, Sparkles, X } from 'lucide-react'
 import { startClean, ApiError } from '@/api/client'
 import type { Decisions, EditedProposal, LeftAlone, Proposal } from '@/api/types'
@@ -274,6 +274,10 @@ function EditDialog({
 }) {
   const [draft, setDraft] = useState<Params>(() => ({ ...params }))
   const set = (k: string, v: unknown) => setDraft((d) => ({ ...d, [k]: v }))
+  // An empty, zero or negative k crashes the clean step.
+  const badK =
+    proposal.editable_params.includes('k') &&
+    !(typeof draft.k === 'number' && Number.isFinite(draft.k) && draft.k > 0)
   const dayOptions: [boolean, string][] = [
     [true, 'Day first (31/12/2024)'],
     [false, 'Month first (12/31/2024)'],
@@ -321,7 +325,14 @@ function EditDialog({
                 min="0"
                 value={String(draft.k ?? '')}
                 onChange={(e) => set('k', e.target.value === '' ? '' : Number(e.target.value))}
+                aria-invalid={badK}
+                aria-describedby={badK ? 'param-k-error' : undefined}
               />
+              {badK && (
+                <p id="param-k-error" role="alert" className="text-sm text-danger">
+                  Enter a number greater than 0.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -329,7 +340,7 @@ function EditDialog({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => onSave(draft)}>Save and approve</Button>
+          <Button disabled={badK} onClick={() => onSave(draft)}>Save and approve</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -509,6 +520,12 @@ export function FixesScreen() {
   const [editing, setEditing] = useState<Proposal | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Saved as they change, so browser Back then Forward does not lose unsent choices.
+  const profile = state.profile
+  useEffect(() => {
+    if (profile) dispatch({ type: 'set_decisions', decisions: buildDecisions(profile.proposals, statuses, edits) })
+  }, [profile, statuses, edits, dispatch])
 
   const paramsOf = (p: Proposal): Params => edits[p.id] ?? p.params
   const isAmbiguous = (p: Proposal) =>

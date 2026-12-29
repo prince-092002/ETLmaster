@@ -155,3 +155,51 @@ describe('resume from the URL', () => {
     vi.unstubAllGlobals()
   })
 })
+
+describe('browser Back and Forward', () => {
+  const click = (name: string) => act(() => screen.getByRole('button', { name }).click())
+  const go = async (delta: number) => {
+    act(() => window.history.go(delta))
+    await wait(50)
+  }
+  const heading = (name: string) => screen.queryByRole('heading', { name })
+
+  it('moves between screens, and Forward re-enters the app from the landing page', async () => {
+    window.history.replaceState(null, '', '/')
+    window.history.pushState(null, '', '/#start')
+    vi.mocked(getProfile).mockResolvedValue({
+      source: { filename: 'x.csv' }, row_count: 1, column_count: 0, columns: [], proposals: [],
+      quality: { overall: 50, completeness: 50, validity: 50, consistency: 50, uniqueness: 50, conformity: 50 },
+    } as unknown as ProfileResponse)
+    window.history.pushState(null, '', '/?d=d1&s=profile#start')
+    render(<App />)
+    await wait(0)
+    const push = vi.spyOn(window.history, 'pushState')
+    click('Continue to suggested fixes')
+    expect(push).toHaveBeenCalledTimes(1)
+
+    await go(-1)
+    expect(heading('Data quality')).toBeTruthy()
+    await go(1)
+    expect(window.location.search).toBe('?d=d1&s=fixes')
+    expect(heading('Data quality')).toBeNull()
+    expect(push).toHaveBeenCalledTimes(1)
+    expect(getProfile).toHaveBeenCalledTimes(1) // in-memory state kept
+
+    await go(-3)
+    expect(screen.getByRole('heading', { level: 1, name: 'ETLmaster' })).toBeTruthy()
+    await go(1)
+    expect(heading('Upload your file')).toBeTruthy()
+    push.mockRestore()
+  })
+
+  it('stays on the job screen when Back is pressed while a job runs', async () => {
+    window.history.replaceState(null, '', '/?d=d1&s=fixes')
+    window.history.pushState(null, '', '/?d=d1&j=j1&s=processing')
+    vi.mocked(getJob).mockResolvedValue(job())
+    render(<App />)
+    await go(-1)
+    expect(heading('Cleaning your file')).toBeTruthy()
+    expect(window.location.search).toBe('?d=d1&j=j1&s=processing')
+  })
+})

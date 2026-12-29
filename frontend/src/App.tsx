@@ -45,7 +45,7 @@ function Shell({ file, onFileUsed }: { file: File | null; onFileUsed: () => void
         </div>
       </header>
       <main id="main" className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <RestoreGate>
+        <RestoreGate key={state.datasetId}>
           {state.step === 0 ? (
             <UploadScreen initialFile={file ?? undefined} onInitialFileUsed={onFileUsed} />
           ) : state.step === 1 ? (
@@ -71,11 +71,12 @@ export default function App() {
   )
   const [file, setFile] = useState<File | null>(null)
   useEffect(() => {
-    const back = () => {
+    const onHash = () => {
       if (window.location.hash === '') setEntered(false)
+      else if (window.location.hash === '#start') setEntered(true)
     }
-    window.addEventListener('hashchange', back)
-    return () => window.removeEventListener('hashchange', back)
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
   }, [])
   if (!entered) {
     return (

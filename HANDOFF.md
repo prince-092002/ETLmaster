@@ -7,16 +7,19 @@ New session: read this file and CONTRACT.md first, before anything else.
 ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
 
 ## Current position
-- **Phase:** 1, M7 production readiness. Step 1 (engine blockers) is done on branch `fix/engine-blockers`, uncommitted. Not tagged.
+- **Phase:** 1, M7 production readiness. Step 1 (engine blockers) is merged to `main` (PR #3, 2026-12-28, merge commit c923424). M7.2 (live-site blockers) is done and judge-reviewed on branch `fix/live-site-blockers` (cut from c923424), uncommitted, no PR yet. Not tagged.
 - **Live:** https://etlmaster.vercel.app (renamed 2026-12-13; the old data-cleaner-beta.vercel.app was removed at the owner's request and now returns 404), a static site: the engine runs in the visitor's browser (Pyodide). The landing, rename, UI pass and dark theme are committed and live. Project `data-cleaner` is connected to GitHub (`main` is production; branch pushes make protected previews).
 - **Repo:** https://github.com/prince-092002/ETLmaster (public, MIT). The local `origin` remote still points at the old `data-cleaner.git` address. Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
-- **Waiting for:** the owner's review of step 1.
+- **Waiting for:** the owner's go to commit M7.2 and open a PR.
 
-## Last milestone summary (M7 step 1, audit + engine blockers, 2026-12-28)
-- A read-only audit by seven agents (engine, API, live site, UI/UX, health, name, BA/PM) found 8 release blockers; the judge confirmed them.
-- Fixed the six engine ones, each with a failing test first: decimal commas read x1000; a stray quote swallowing rows; formula injection in clean.xlsx; time zone offsets dropped, then rows deduplicated; wrong header row; chart-sheet crash.
-- Judge review found 2 regressions and 2 must-fixes, all fixed with tests: space after a closing quote; dated title row; outlier rule reading blocked commas; warnings leaking into recipe and plan.
-- Tests: 543 Python passed, 7 skipped (497 before). Evaluation: unchanged (held-out 96.7% detection, 69.1% fix recall, 100% precision, 0 damaged cells).
+## Last milestone summary (M7.2 live-site blockers, 2026-12-28)
+- Pins: the worker installs et-xmlfile 2.0.0, openpyxl 3.1.5, ftfy 6.3.1 with micropip, one at a time in that order (Pyodide ships neither openpyxl nor ftfy); wcwidth comes from Pyodide 314.0.8's lock file.
+- Browser Back/Forward: screen changes add history entries; Processing is never a Back target; Back is cancelled while a job runs; fix choices are saved as they change, so Back then Forward keeps them.
+- Outlier `k`: the UI blocks saving unless it is a finite number > 0; the engine rejects a bad `k` (400 invalid_request in both runtimes).
+- Also: security headers in `vercel.json` (CSP, nosniff, frame DENY, Referrer-Policy, Permissions-Policy), an error boundary with a reload button, and a "cleaning engine is loading" message on first load (browser mode).
+- Tests: 562 Python passed, 7 skipped; 145 frontend passed; lint 0 errors; tsc clean; `build:browser` OK. Real-browser check of the built site served locally with the vercel.json headers (engine boot, Excel sample, full flow, Back/Forward, k dialog): no console or CSP errors.
+- Judge: ESCALATE (FABLE: no), three items, all fixed (tests/browser check): choices lost on Back/Forward before cleaning; dependency install order; CSP narrowed.
+- M7 step 1 is now merged (PR #3, with two follow-up commits rejecting UTC offsets outside -12:00 to +14:00); suite at merge: 544 passed, 7 skipped.
 
 ## Decisions made
 - 2026-11-11 (M0, summarised) Repo root is the working folder. Change log has a `change_type` field. Auto fixes are listed and can be rejected; an unanswered suggestion is not applied. "Try a sample file" uses the normal upload endpoint. Added `engine/models.py`, `engine/rules/base.py`, `engine/errors.py`.
@@ -45,6 +48,8 @@ ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user up
 - 2026-12-28 (M7.1) Three behaviour decisions, because we never lose information: decimal-comma columns stay text (no conversion yet); UTC offsets and fractions are kept as written; xlsx text is always a string cell and clean.csv stays faithful with a warning.
 - 2026-12-28 (M7.1) Added `SourceInfo.warnings`. coerce_numeric 1.2.0, parse_dates 1.1.0 (CONTRACT updated).
 - 2026-12-28 (M7.1) Accepted limits: a purely decimal-comma column gets no proposal, so no left-alone note; `1,500 / 2,250 / 3,125` with no leading-zero value still reads as thousands; offset datetimes are text in Excel; `-08` (hour-only offset) is not recognised; two stray quotes forming valid CSV still merge.
+- 2026-12-28 (M7.2) Library versions are pinned to those the Python suite runs against. Back is cancelled during a running job (matches the Stepper lock). No router library.
+- 2026-12-28 (M7.2) No subresource integrity for Pyodide's loader: a dynamic import cannot carry it; a version-pinned URL plus a CSP path limit is used instead. CONTRACT.md not changed in this milestone.
 
 ## Open questions and known issues
 - **Encoding:** Latin-script files are read as windows-1252, so Central European files (Polish, Czech) may show wrong accented letters. The profile screen shows the detected encoding.
@@ -68,17 +73,19 @@ ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user up
 - Shortcut ledger (7 markers): limits.py:33 (no forwarded address), limits.py:90 (stored-bytes drift), main.py:124 (function serves site files), routes.py:242 (per-instance change-log copy), storage.py:307 (zip sizes trusted), useJobPolling.ts:34 (3-failure limit), engine/cache.py:43 (no trigger named; engine left untouched in Step 14).
 - The `reason` is stored in changelog.csv only; the report and the UI table do not show it.
 - Clean files keep unparseable values as text ("abc", "31/02/2024") by design.
-- Audit 2026-12-28, release blockers still open: the live site installs openpyxl and ftfy unpinned (`frontend/src/worker/engine.worker.ts`); browser Back loses the session (`frontend/src/App.tsx`).
-- Audit should-fix: European `1.000,00` left as text; 0/1 count columns become booleans; no cell-count cap (tiny file, large memory); empty outlier `k` crashes clean, 0 and -1 accepted; header-only file runs the full flow; no security headers or CDN integrity; no error boundary, monitoring or Cancel; first load says "Uploading"; reading warnings not shown on the Profile screen; CI skips lint and build:browser; main unprotected; no privacy page; server mode has no column cap and jobs share the request thread pool.
+- Audit should-fix: European `1.000,00` left as text; 0/1 count columns become booleans; no cell-count cap (tiny file, large memory); header-only file runs the full flow; no CDN integrity; no monitoring or Cancel; reading warnings not shown on the Profile screen; CI skips lint and build:browser; main unprotected; no privacy page; server mode has no column cap and jobs share the request thread pool.
+- M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand; CSP tested on a local server, not on Vercel (check the preview deployment).
+- M7.2 known: after a failed clean, one Back press can appear to do nothing (duplicate entry); a multi-step Back to the landing page during a job closes the app view.
+- CONTRACT.md still does not state the UTC offset range, and the CONTRACT edits merged with PR #3 still need the owner's explicit approval.
 - UI behaviour, listed earlier and not changed: no "Try again" after a failed job; a RestoreGate network error forces Start over; re-clicking an active Approve/Reject resets it; "Approve all safe" reports no count; rule filter shows technical rule ids; after reopening a link downloads are named `data_*`.
 - Not checked: the 2 s demo timing in a visible Browser pane; first load on a slow phone; a real phone; Polars 1.33 vs 2.1 only on bundled files; clevercsv-only dialects use csv.Sniffer in the browser.
 - Later: show the `reason` column, narrow the "no"/"key" id tokens, add the trigger to the engine/cache.py shortcut, decide on unused Vercel env vars, Neon and Blob; remove `data-cleaner-spike` (keep the shared Neon database) and branch `spike-vercel`.
 
 ## Next steps
-1. Owner: review and decide whether to commit `fix/engine-blockers`.
-2. Live-site blockers: pin openpyxl and ftfy, browser Back, security headers, error boundary, `k` validation.
-3. UI pass: landing hero CTA, collapse repeated per-column fix cards, plain names in place of rule ids, one visual system, results lead with score and download.
-4. Name decision (research suggests renaming; top candidate Mendsheet; trademark not verified), then docs, privacy page, CI, tag.
+1. Owner: give the go to commit `fix/live-site-blockers` and open a PR (merging deploys the live site).
+2. The remaining should-fix items under known issues.
+3. UI pass (step 3): landing hero CTA, collapse repeated per-column fix cards, plain names in place of rule ids, one visual system, results lead with score and download.
+4. Name decision (research suggests renaming; top candidate Mendsheet; trademark not verified), then docs, privacy page, CI lint + build:browser, release tag (step 4).
 
 ## How to run
 ```bash
@@ -121,4 +128,5 @@ The existing `.venv` has all Python dependencies. Storage location can be change
 - 2026-11-28 | ETLmaster landing + rename | Done, uncommitted. Two-scene scroll-snap landing with self-cleaning demo table; visible rename. 130 frontend + 495 Python tests, lint 0 errors, build OK, checked at 1440/375/landscape.
 - 2026-11-28 | App UI pass M1-M5 | Done, uncommitted. M1 tokens on the landing blue + status palette + navy header; M2 Upload/Profile; M3 Suggested fixes; M4 Processing (mode-aware copy, queued state, slow notice), Results (headings, AA, change log at 375, empty state, labels), Downloads (saved names, labels), Expired as info. 130 tests, lint 0 errors, build OK, M5 sweep: 0 raw colours, 21 AA token pairs, full flow at 1440 and 375 touch.
 - 2026-12-13 | Landing file panel + dark theme | Done, uncommitted. 2 s demo, CTA at once opens an in-place file panel, file handed to the file-check step once, dark theme on all screens. 132 tests, lint 0 errors, build OK.
-- 2026-12-28 | M7 Step 1 Audit + engine blockers | Done, uncommitted. 8 release blockers confirmed, 6 engine ones fixed test first, judge findings fixed. Tests: 543 Python passed, 7 skipped (497 before); evaluation: unchanged (held-out 96.7% detection, 69.1% fix recall, 100% precision, 0 damaged cells).
+- 2026-12-28 | M7 Step 1 Audit + engine blockers | Done, merged (PR #3, c923424). 8 release blockers confirmed, 6 engine ones fixed test first, judge findings fixed. Tests: 543 Python passed, 7 skipped (497 before); evaluation: unchanged (held-out 96.7% detection, 69.1% fix recall, 100% precision, 0 damaged cells).
+- 2026-12-28 | M7.2 Live-site blockers | Done, judge findings fixed, uncommitted, no PR. Pins, Back/Forward, `k` validation, security headers, error boundary. 562 Python passed, 7 skipped; 145 frontend; lint 0 errors; build:browser OK.
