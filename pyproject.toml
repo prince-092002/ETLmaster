@@ -1,5 +1,5 @@
 [project]
-name = "data-cleaner"
+name = "mendsheet"
 version = "0.1.0"
 description = "Upload a messy CSV/Excel file, get a clean file, a cleaning report and a reusable recipe."
 requires-python = ">=3.12"

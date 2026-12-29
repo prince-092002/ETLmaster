@@ -74,7 +74,7 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
         <div className="etl-hero-glow" aria-hidden="true" />
         <div className="etl-hero-grid" aria-hidden="true" />
         <div className="etl-hero-copy">
-          <h1 id="hero-title">ETLmaster</h1>
+          <h1 id="hero-title">Mendsheet</h1>
           <p>Messy spreadsheets in. Clean data out.</p>
         </div>
         <button type="button" className="etl-cue" onClick={seeIt}>

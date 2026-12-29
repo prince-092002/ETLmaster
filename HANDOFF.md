@@ -4,22 +4,19 @@ Progress and status only. Technical rules live in [docs/CONTRACT.md](docs/CONTRA
 New session: read this file and CONTRACT.md first, before anything else.
 
 ## Project snapshot
-ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
+Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
 
 ## Current position
-- **Phase:** 1, M7 production readiness. Step 1 (engine blockers) is merged to `main` (PR #3, 2026-12-28, merge commit c923424). M7.2 (live-site blockers) is done and judge-reviewed on branch `fix/live-site-blockers` (cut from c923424), uncommitted, no PR yet. Not tagged.
+- **Phase:** 1, M7 production readiness. Step 1 (engine blockers, PR #3) and M7.2 (live-site blockers, PR #4, merge commit 76dd620, 2026-12-29) are merged to `main` and M7.2 is deployed; all eight audit release blockers are closed. M7.3 (rename to Mendsheet) is in progress on branch `rename/mendsheet` (from 76dd620), uncommitted, no PR. Not tagged.
 - **Live:** https://etlmaster.vercel.app (renamed 2026-12-13; the old data-cleaner-beta.vercel.app was removed at the owner's request and now returns 404), a static site: the engine runs in the visitor's browser (Pyodide). The landing, rename, UI pass and dark theme are committed and live. Project `data-cleaner` is connected to GitHub (`main` is production; branch pushes make protected previews).
 - **Repo:** https://github.com/prince-092002/ETLmaster (public, MIT). The local `origin` remote still points at the old `data-cleaner.git` address. Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
-- **Waiting for:** the owner's go to commit M7.2 and open a PR.
+- **Waiting for:** the owner's go to commit `rename/mendsheet` and open a PR.
 
-## Last milestone summary (M7.2 live-site blockers, 2026-12-28)
-- Pins: the worker installs et-xmlfile 2.0.0, openpyxl 3.1.5, ftfy 6.3.1 with micropip, one at a time in that order (Pyodide ships neither openpyxl nor ftfy); wcwidth comes from Pyodide 314.0.8's lock file.
-- Browser Back/Forward: screen changes add history entries; Processing is never a Back target; Back is cancelled while a job runs; fix choices are saved as they change, so Back then Forward keeps them.
-- Outlier `k`: the UI blocks saving unless it is a finite number > 0; the engine rejects a bad `k` (400 invalid_request in both runtimes).
-- Also: security headers in `vercel.json` (CSP, nosniff, frame DENY, Referrer-Policy, Permissions-Policy), an error boundary with a reload button, and a "cleaning engine is loading" message on first load (browser mode).
-- Tests: 562 Python passed, 7 skipped; 145 frontend passed; lint 0 errors; tsc clean; `build:browser` OK. Real-browser check of the built site served locally with the vercel.json headers (engine boot, Excel sample, full flow, Back/Forward, k dialog): no console or CSP errors.
-- Judge: ESCALATE (FABLE: no), three items, all fixed (tests/browser check): choices lost on Back/Forward before cleaning; dependency install order; CSP narrowed.
-- M7 step 1 is now merged (PR #3, with two follow-up commits rejecting UTC offsets outside -12:00 to +14:00); suite at merge: 544 passed, 7 skipped.
+## Last milestone summary (M7.3 rename to Mendsheet, 2026-12-29, in progress)
+- Renamed: visible name (`index.html`, `App.tsx`, `Landing.tsx` and App test), README, `docs/PRODUCT_OVERVIEW.md`, FastAPI title, HTML report footer (and the example report), loggers `data_cleaner.*` -> `mendsheet.*`, package `data-cleaner` -> `mendsheet`.
+- Not renamed on purpose: the URLs https://etlmaster.vercel.app and github.com/prince-092002/ETLmaster (they still work until the owner renames them); `DC_` variables (would break server-mode config); the BA docs (only the owner edits them; they keep the old name); `CLAUDE.md` (has the owner's uncommitted edits; title still says ETLmaster); historical documents (`evaluation/PONYTAIL_AUDIT.md`, ADR); the README screenshots in `assets/screenshots/` (five of six still show a "Data Cleaner" header; recapture after the UI pass). The renamed pages were not viewed in a real browser. CONTRACT.md has no product name, so it is unchanged.
+- Tests: 562 Python passed, 7 skipped; frontend 145 passed; lint 0 errors; tsc clean; `build:browser` OK.
+- M7.2 closed: PR #4 merged 2026-12-29 and deployed (production serves the new security headers). The owner confirmed a sample file cleans on the Vercel preview. One review-bot round: two findings checked, neither a bug; one code comment added.
 
 ## Decisions made
 - 2026-11-11 (M0, summarised) Repo root is the working folder. Change log has a `change_type` field. Auto fixes are listed and can be rejected; an unanswered suggestion is not applied. "Try a sample file" uses the normal upload endpoint. Added `engine/models.py`, `engine/rules/base.py`, `engine/errors.py`.
@@ -50,8 +47,10 @@ ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user up
 - 2026-12-28 (M7.1) Accepted limits: a purely decimal-comma column gets no proposal, so no left-alone note; `1,500 / 2,250 / 3,125` with no leading-zero value still reads as thousands; offset datetimes are text in Excel; `-08` (hour-only offset) is not recognised; two stray quotes forming valid CSV still merge.
 - 2026-12-28 (M7.2) Library versions are pinned to those the Python suite runs against. Back is cancelled during a running job (matches the Stepper lock). No router library.
 - 2026-12-28 (M7.2) No subresource integrity for Pyodide's loader: a dynamic import cannot carry it; a version-pinned URL plus a CSP path limit is used instead. CONTRACT.md not changed in this milestone.
+- 2026-12-29 (M7.3) Owner decision: the product is renamed from ETLmaster to **Mendsheet**. Why: the tool is not really ETL and "Master" reads like a course; of four candidates (Mendsheet, Tidyrows, Rowmend, Sheetmend) only Mendsheet had nothing found under the exact name (.com/.app/.io unregistered, no US trademark hits, no GitHub/npm/PyPI use); the other three have competing spreadsheet-cleaning products.
 
 ## Open questions and known issues
+- Name not formally cleared: EU, UK and WIPO trademarks could not be queried. "Mend" alone is a crowded mark; a software firm named Mindsheet exists. Owner should register mendsheet.com.
 - **Encoding:** Latin-script files are read as windows-1252, so Central European files (Polish, Czech) may show wrong accented letters. The profile screen shows the detected encoding.
 - Ambiguous dates default to month-first if approved without editing; the UI forces a Day first / Month first click before Approve.
 - The 500-distinct cap for Tier 2 is never reached in practice: the category test (<= 50 distinct) runs first.
@@ -74,7 +73,7 @@ ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user up
 - The `reason` is stored in changelog.csv only; the report and the UI table do not show it.
 - Clean files keep unparseable values as text ("abc", "31/02/2024") by design.
 - Audit should-fix: European `1.000,00` left as text; 0/1 count columns become booleans; no cell-count cap (tiny file, large memory); header-only file runs the full flow; no CDN integrity; no monitoring or Cancel; reading warnings not shown on the Profile screen; CI skips lint and build:browser; main unprotected; no privacy page; server mode has no column cap and jobs share the request thread pool.
-- M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand; CSP tested on a local server, not on Vercel (check the preview deployment).
+- M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand.
 - M7.2 known: after a failed clean, one Back press can appear to do nothing (duplicate entry); a multi-step Back to the landing page during a job closes the app view.
 - CONTRACT.md still does not state the UTC offset range, and the CONTRACT edits merged with PR #3 still need the owner's explicit approval.
 - UI behaviour, listed earlier and not changed: no "Try again" after a failed job; a RestoreGate network error forces Start over; re-clicking an active Approve/Reject resets it; "Approve all safe" reports no count; rule filter shows technical rule ids; after reopening a link downloads are named `data_*`.
@@ -82,10 +81,10 @@ ETLmaster (renamed from Data Cleaner on 2026-11-28) is a website where a user up
 - Later: show the `reason` column, narrow the "no"/"key" id tokens, add the trigger to the engine/cache.py shortcut, decide on unused Vercel env vars, Neon and Blob; remove `data-cleaner-spike` (keep the shared Neon database) and branch `spike-vercel`.
 
 ## Next steps
-1. Owner: give the go to commit `fix/live-site-blockers` and open a PR (merging deploys the live site).
-2. The remaining should-fix items under known issues.
-3. UI pass (step 3): landing hero CTA, collapse repeated per-column fix cards, plain names in place of rule ids, one visual system, results lead with score and download.
-4. Name decision (research suggests renaming; top candidate Mendsheet; trademark not verified), then docs, privacy page, CI lint + build:browser, release tag (step 4).
+1. Owner: give the go to commit `rename/mendsheet` and open a PR (merging deploys the live site).
+2. Owner only: rename the GitHub repo, change the Vercel address/project name, register the domain, update the BA docs and the CLAUDE.md title.
+3. UI pass (step 3), then recapture the README screenshots, with the new name and the proposed tagline "Fix messy spreadsheets. Your file stays with you.": landing hero with upload CTA, collapse repeated per-column fix cards, plain names in place of rule ids, one visual system, results lead with score change and Download.
+4. The should-fix items, privacy page, CI lint + build:browser, release tag (step 4).
 
 ## How to run
 ```bash
@@ -130,3 +129,5 @@ The existing `.venv` has all Python dependencies. Storage location can be change
 - 2026-12-13 | Landing file panel + dark theme | Done, uncommitted. 2 s demo, CTA at once opens an in-place file panel, file handed to the file-check step once, dark theme on all screens. 132 tests, lint 0 errors, build OK.
 - 2026-12-28 | M7 Step 1 Audit + engine blockers | Done, merged (PR #3, c923424). 8 release blockers confirmed, 6 engine ones fixed test first, judge findings fixed. Tests: 543 Python passed, 7 skipped (497 before); evaluation: unchanged (held-out 96.7% detection, 69.1% fix recall, 100% precision, 0 damaged cells).
 - 2026-12-28 | M7.2 Live-site blockers | Done, judge findings fixed, uncommitted, no PR. Pins, Back/Forward, `k` validation, security headers, error boundary. 562 Python passed, 7 skipped; 145 frontend; lint 0 errors; build:browser OK.
+- 2026-12-29 | M7.2 merged | PR #4 merged (76dd620) and deployed; owner confirmed a sample file cleans on the preview. All eight audit release blockers closed.
+- 2026-12-29 | M7.3 Rename to Mendsheet | In progress on `rename/mendsheet`, uncommitted, no PR.

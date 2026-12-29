@@ -1,10 +1,10 @@
-# ETLmaster
+# Mendsheet
 
 <p align="center">
-  <img src="assets/screenshots/desktop-1-upload.jpg" alt="ETLmaster upload screen" width="760" />
+  <img src="assets/screenshots/desktop-1-upload.jpg" alt="Mendsheet upload screen" width="760" />
 </p>
 
-<h1 align="center">ETLmaster</h1>
+<h1 align="center">Mendsheet</h1>
 
 <p align="center">
   <strong>Clean your data. Understand every change. Get analysis-ready files.</strong>
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://etlmaster.vercel.app"><strong>Launch ETLmaster</strong></a>
+  <a href="https://etlmaster.vercel.app"><strong>Launch Mendsheet</strong></a>
   ·
   <a href="#how-it-works">How it works</a>
   ·
@@ -28,7 +28,7 @@
 
 ## Prepare better data, without starting from a blank spreadsheet
 
-ETLmaster turns a messy CSV or Excel file into a cleaner, reviewable dataset. It profiles the file, detects common quality issues, applies safe transformations, and gives you control over changes that need a human decision.
+Mendsheet turns a messy CSV or Excel file into a cleaner, reviewable dataset. It profiles the file, detects common quality issues, applies safe transformations, and gives you control over changes that need a human decision.
 
 **Upload → Profile → Review → Clean → Export**
 
@@ -39,7 +39,7 @@ Data preparation can take a meaningful share of an analyst's week. In Alteryx's 
 
 A 2023 peer-reviewed review in *SN Computer Science* describes data preparation as a labor-intensive step and reviews the profiling, matching, mapping, format transformation, and repair capabilities used by data-preparation systems.
 
-ETLmaster focuses on one practical part of that workflow: cleaning and quality-checking individual CSV and Excel files. It aims to reduce repetitive manual cleanup while keeping the user in control. It does not claim to eliminate all preparation work or guarantee a specific time saving.
+Mendsheet focuses on one practical part of that workflow: cleaning and quality-checking individual CSV and Excel files. It aims to reduce repetitive manual cleanup while keeping the user in control. It does not claim to eliminate all preparation work or guarantee a specific time saving.
 
 **Research notes:** The Alteryx survey is vendor-published research. The 80% figure sometimes cited in data-preparation discussions comes from earlier survey evidence referenced by the 2023 review; it is not a universal or current estimate for every analyst.
 
@@ -67,7 +67,7 @@ Choose a CSV or XLSX file. Select a worksheet or header row when required.
 Review the file structure, column details, detected patterns, and starting quality score.
 
 ### 3. Review proposed changes
-ETLmaster separates actions into three modes:
+Mendsheet separates actions into three modes:
 
 - **Automatic:** apply a supported, deterministic correction.
 - **Suggestion:** show an uncertain change for user approval.
@@ -81,7 +81,7 @@ Download the cleaned CSV or XLSX, HTML report, YAML recipe, and change log.
 
 ## Cleaning rules
 
-ETLmaster currently includes ten rule groups:
+Mendsheet currently includes ten rule groups:
 
 1. **Header normalization** — standardize column names and resolve empty or duplicate headers.
 2. **Empty row and column removal** — remove rows or columns with no usable values.
@@ -133,7 +133,7 @@ See [evaluation methodology and results](evaluation/RESULTS.md).
 
 The live application is a static Vercel site. React and TypeScript provide the interface. A Web Worker runs the Python cleaning engine in the browser through Pyodide.
 
-- Uploaded file contents are processed in the browser. They are not sent to the ETLmaster API in the live browser mode.
+- Uploaded file contents are processed in the browser. They are not sent to the Mendsheet API in the live browser mode.
 - The hosted application supports files up to **20 MB**.
 - The active dataset and results stay in the current browser session.
 - Refreshing or closing the tab clears the current run.
@@ -252,5 +252,5 @@ ETLmaster/
 ---
 
 <p align="center">
-  <strong>ETLmaster — from raw spreadsheets to reviewable, analysis-ready data.</strong>
+  <strong>Mendsheet — from raw spreadsheets to reviewable, analysis-ready data.</strong>
 </p>

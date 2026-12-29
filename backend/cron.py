@@ -15,7 +15,7 @@ from backend.cleanup import cleanup_expired
 from backend.db import Counter, acquire_lease, counter_set, expire_stuck_jobs, release_lease
 
 router = APIRouter(prefix="/api")
-log = logging.getLogger("data_cleaner.cron")
+log = logging.getLogger("mendsheet.cron")
 BUDGET_SECONDS = 200      # stop well inside the 300 s function limit; tests set a tiny value
 LEASE_KEY = "cron:cleanup"     # held 600 s at most: a killed run never blocks the next daily run
 

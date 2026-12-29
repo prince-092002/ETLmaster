@@ -20,7 +20,7 @@ from backend.limits import make_context
 from backend.routes import router
 from backend.storage import StorageBackend
 
-log = logging.getLogger("data_cleaner")
+log = logging.getLogger("mendsheet")
 SITE_DIR = Path(__file__).parents[1] / "site"     # the built frontend; only the Vercel build creates it (not public/: the Python builder drops it)
 _MULTIPART_OVERHEAD = MB      # form boundaries and headers around the file
 
@@ -102,7 +102,7 @@ def create_app(settings: Settings | None = None, storage: StorageBackend | None 
                     await task
             ctx.engine.dispose()
 
-    app = FastAPI(title="ETLmaster API", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="Mendsheet API", version="0.1.0", lifespan=lifespan)
     app.state.ctx = ctx
     errors.install(app)
 

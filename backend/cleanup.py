@@ -13,7 +13,7 @@ from backend.db import Dataset, Job, Lease, utcnow
 from backend.jobs import Context
 from backend.storage import dataset_prefix, is_uuid
 
-log = logging.getLogger("data_cleaner.cleanup")
+log = logging.getLogger("mendsheet.cleanup")
 
 
 def delete_dataset(ctx: Context, session: Session, dataset: Dataset) -> None:
