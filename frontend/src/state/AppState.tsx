@@ -124,6 +124,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (search === buildSearch(state)) return
       const next = reducer(state, { type: 'popstate', search })
       // Written here so the effect above sees no change and never pushes on Back or Forward.
+      // A refused Back (running job) pushes the job's entry again: replacing would overwrite the
+      // screen the user went back to, and the only Forward entry lost is that same job entry.
       writeUrl(next, next === state ? 'push' : 'replace')
       shownStep.current = next.step
       dispatch({ type: 'popstate', search })
