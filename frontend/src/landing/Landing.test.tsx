@@ -87,8 +87,17 @@ describe('Landing', () => {
     mockMatchMedia(true)
     render(<Landing onFile={() => {}} />)
     const hero = within(screen.getByRole('region', { name: 'Mendsheet' }))
-    expect(hero.getByText('Fix messy spreadsheets. Your file stays with you.')).toBeTruthy()
+    expect(hero.getByText('Fix messy spreadsheets.')).toBeTruthy()
     expect(hero.getByText('Files are deleted after 24 hours. Do not upload sensitive data.')).toBeTruthy()
+  })
+
+  it('promises the file stays with you only when cleaning runs in the browser', () => {
+    vi.stubEnv('VITE_ENGINE', 'browser')
+    mockMatchMedia(true)
+    render(<Landing onFile={() => {}} />)
+    const hero = within(screen.getByRole('region', { name: 'Mendsheet' }))
+    expect(hero.getByText('Fix messy spreadsheets. Your file stays with you.')).toBeTruthy()
+    vi.unstubAllEnvs()
   })
 
   it('opens the file picker from the hero button and focuses it, also when already open', () => {

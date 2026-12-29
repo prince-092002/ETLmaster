@@ -73,8 +73,9 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
     headingRef.current?.focus({ preventScroll: true }) // already open: the effect will not run again
     seeIt()
   }
+  const inBrowser = import.meta.env.VITE_ENGINE === 'browser'
   const privacyNote =
-    import.meta.env.VITE_ENGINE === 'browser'
+    inBrowser
       ? 'Your file stays on your computer. Cleaning runs in your browser.'
       : 'Files are deleted after 24 hours. Do not upload sensitive data.'
 
@@ -85,7 +86,7 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
         <div className="etl-hero-grid" aria-hidden="true" />
         <div className="etl-hero-copy">
           <h1 id="hero-title">Mendsheet</h1>
-          <p className="etl-tagline">Fix messy spreadsheets. Your file stays with you.</p>
+          <p className="etl-tagline">Fix messy spreadsheets.{inBrowser && ' Your file stays with you.'}</p>
           <div className="etl-hero-actions">
             <button type="button" className="etl-primary" onClick={cleanFromHero}>Clean your file</button>
             <button type="button" className="etl-quiet" onClick={() => void sample(SAMPLES[0].file, 'hero')}>Try a sample file</button>
