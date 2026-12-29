@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Minus, TrendingDown, TrendingUp } from 'lucide-react'
-import { getResults } from '@/api/client'
+import { Download, Minus, TrendingDown, TrendingUp } from 'lucide-react'
+import { downloadUrl, getResults, startDownload } from '@/api/client'
 import type {
   ChangeAction,
   ChangesPage,
@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ruleName } from '@/lib/ruleNames'
 import { useAppState } from '@/state/AppState'
 
 export const PAGE_SIZE = 50
@@ -29,7 +30,7 @@ const SCORE_ROWS: { key: keyof QualityScore; label: string; hint: string }[] = [
 ]
 const CHANGE_TYPES: ChangeType[] = ['cell', 'row_removed', 'column_removed', 'header_renamed', 'column_added']
 const SELECT_CLASS =
-  'h-9 w-full rounded-lg border border-input bg-card px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
+  'h-9 w-full rounded-lg border border-input bg-card px-2 text-sm pointer-coarse:min-h-11'
 
 /** Display text for raw enum values. Option values and API values stay raw. */
 const ENUM_LABEL: Record<string, string> = {
@@ -44,7 +45,7 @@ const ENUM_LABEL: Record<string, string> = {
 const label = (v: string) => ENUM_LABEL[v] ?? v
 
 const r = (n: number) => Math.round(n * 10) / 10
-const fmtDelta = (d: number) => `${d > 0 ? '+' : ''}${r(d)}`
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function Tile({ label, value }: { label: string; value: string }) {
   return (
@@ -61,6 +62,37 @@ function Trunc({ value }: { value: string | null }) {
     <span title={value} className="block max-w-[14rem] whitespace-normal [overflow-wrap:anywhere]">
       {value}
     </span>
+  )
+}
+
+/** A removed row arrives as a JSON object string (CONTRACT 5); anything else is shown as it is. */
+function RemovedRow({ value }: { value: string | null }) {
+  let row: unknown
+  try {
+    row = JSON.parse(value ?? '')
+  } catch {
+    row = null
+  }
+  if (typeof row !== 'object' || row === null) return <Trunc value={value} />
+  return (
+    <Table data-testid="removed-row">
+      <TableHeader>
+        <TableRow>
+          <TableHead>Column</TableHead>
+          <TableHead>Value</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {Object.entries(row).map(([column, v]) => (
+          <TableRow key={column}>
+            <TableCell>{column}</TableCell>
+            <TableCell className="whitespace-normal">
+              <Trunc value={v === null || v === '' ? null : String(v)} />
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -144,7 +176,7 @@ function ChangeLog({
               <option value="">All rules</option>
               {rules.map((x) => (
                 <option key={x} value={x}>
-                  {x}
+                  {ruleName(x)}
                 </option>
               ))}
             </select>
@@ -234,9 +266,13 @@ function ChangeLog({
                     <TableRow key={`${c.rule_id}-${c.row_id}-${c.column}-${i}`} data-testid="change-row">
                       <TableCell className="sticky left-0 bg-card">{c.row_id ?? ''}</TableCell>
                       <TableCell>{c.column ?? ''}</TableCell>
-                      <TableCell className="font-mono text-xs">{c.rule_id}</TableCell>
+                      <TableCell>{ruleName(c.rule_id)}</TableCell>
                       <TableCell className="whitespace-normal">
-                        <Trunc value={c.old_value} />
+                        {c.change_type === 'row_removed' ? (
+                          <RemovedRow value={c.old_value} />
+                        ) : (
+                          <Trunc value={c.old_value} />
+                        )}
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <Trunc value={c.new_value} />
@@ -291,6 +327,9 @@ export function ResultsScreen() {
   const { before, after, summary } = results
   const delta = after.overall - before.overall
   const improved = delta >= 0
+  const scored = Number.isFinite(delta)
+  const change =
+    r(delta) === 0 ? 'No change' : `${improved ? 'Up' : 'Down'} ${plural(Math.abs(r(delta)), 'point')}`
 
   return (
     <div className="space-y-6">
@@ -302,45 +341,56 @@ export function ResultsScreen() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="flex flex-col gap-4 rounded-xl bg-accent p-5 ring-1 ring-border sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="text-center">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Before</p>
-                <p className="text-3xl font-semibold text-muted-foreground tabular-nums">{r(before.overall)}</p>
-              </div>
-              <ArrowRight className="size-5 text-muted-foreground" aria-hidden="true" />
-              <div className="text-center">
-                <p className="text-xs font-medium uppercase tracking-wide text-accent-foreground">After</p>
-                <p className="text-4xl font-bold text-accent-foreground tabular-nums">{r(after.overall)}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className={`h-auto border-transparent px-3 py-1 text-sm font-semibold ${
-                  r(delta) === 0
-                    ? 'bg-neutral-soft text-neutral'
-                    : improved
-                      ? 'bg-success-soft text-success'
-                      : 'bg-danger-soft text-danger'
-                }`}
-              >
-                {r(delta) === 0 ? (
-                  <Minus aria-hidden="true" />
-                ) : improved ? (
-                  <TrendingUp aria-hidden="true" />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-3" data-testid="headline">
+                {scored ? (
+                  <>
+                    <p className="text-3xl font-bold text-accent-foreground tabular-nums">
+                      Quality score {r(before.overall)} {'→'} {r(after.overall)}
+                    </p>
+                    <Badge
+                      variant="outline"
+                      className={`h-auto border-transparent px-3 py-1 text-sm font-semibold ${
+                        r(delta) === 0
+                          ? 'bg-neutral-soft text-neutral'
+                          : improved
+                            ? 'bg-success-soft text-success'
+                            : 'bg-danger-soft text-danger'
+                      }`}
+                    >
+                      {r(delta) === 0 ? (
+                        <Minus aria-hidden="true" />
+                      ) : improved ? (
+                        <TrendingUp aria-hidden="true" />
+                      ) : (
+                        <TrendingDown aria-hidden="true" />
+                      )}
+                      {change}
+                    </Badge>
+                  </>
                 ) : (
-                  <TrendingDown aria-hidden="true" />
+                  <p className="text-xl font-semibold">Quality score not available</p>
                 )}
-                {fmtDelta(delta)} points
-              </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {plural(summary.cells_changed, 'cell')} changed and {plural(summary.rows_removed, 'row')} removed.
+              </p>
             </div>
+            <Button onClick={() => startDownload(downloadUrl(datasetId, 'clean.csv'))}>
+              <Download aria-hidden="true" />
+              Download clean file
+            </Button>
           </div>
-          <p className="text-sm text-muted-foreground" data-testid="headline">
-            Quality score: {r(before.overall)} {'→'} {r(after.overall)}{' '}
-            <span className={`font-semibold ${r(delta) === 0 ? 'text-neutral' : improved ? 'text-success' : 'text-danger'}`}>
-              ({fmtDelta(delta)})
-            </span>
-          </p>
+          {results.warnings.length > 0 && (
+            <div role="status" className="rounded-xl border border-warning/30 bg-warning-soft p-4 text-warning">
+              <p className="font-semibold">Warnings</p>
+              <ul className="mt-1 list-disc pl-5 text-sm">
+                {results.warnings.map((w, i) => (
+                  <li key={i}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="overflow-x-auto rounded-lg border border-border">
             <Table className="min-w-[20rem]">
               <TableHeader className="bg-muted">
@@ -377,17 +427,6 @@ export function ResultsScreen() {
         </CardContent>
       </Card>
 
-      {results.warnings.length > 0 && (
-        <div role="status" className="rounded-xl border border-warning/30 bg-warning-soft p-4 text-warning">
-          <p className="font-semibold">Warnings</p>
-          <ul className="mt-1 list-disc pl-5 text-sm">
-            {results.warnings.map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile label="Cells changed" value={String(summary.cells_changed)} />
         <Tile label="Rows" value={`${summary.rows_before} → ${summary.rows_after} (${summary.rows_removed} removed)`} />
@@ -414,7 +453,7 @@ export function ResultsScreen() {
               <TableBody>
                 {summary.by_rule.map((b) => (
                   <TableRow key={`${b.rule_id}-${b.action}`}>
-                    <TableCell className="font-mono text-xs">{b.rule_id}</TableCell>
+                    <TableCell>{ruleName(b.rule_id)}</TableCell>
                     <TableCell>{label(b.action)}</TableCell>
                     <TableCell className="tabular-nums">{b.changes}</TableCell>
                   </TableRow>
@@ -464,7 +503,7 @@ export function ResultsScreen() {
         <Button variant="outline" onClick={() => dispatch({ type: 'goto', step: 2 })}>
           Back to suggested fixes
         </Button>
-        <Button onClick={() => dispatch({ type: 'goto', step: 5 })}>Continue to downloads</Button>
+        <Button onClick={() => dispatch({ type: 'goto', step: 5 })}>Continue to report, change log and recipe</Button>
       </div>
     </div>
   )

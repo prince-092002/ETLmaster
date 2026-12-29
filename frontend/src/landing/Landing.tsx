@@ -17,20 +17,21 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
   const [started, setStarted] = useState(typeof IntersectionObserver === 'undefined')
   const scene2 = useRef<HTMLElement>(null)
   const [picking, setPicking] = useState(false)
-  const [sampleError, setSampleError] = useState(false)
+  const [sampleError, setSampleError] = useState<'hero' | 'picker' | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (picking) headingRef.current?.focus()
+    // preventScroll: an instant focus scroll would cancel the hero button's smooth scroll
+    if (picking) headingRef.current?.focus({ preventScroll: true })
   }, [picking])
 
-  const sample = async (name: string) => {
-    setSampleError(false)
+  const sample = async (name: string, from: 'hero' | 'picker') => {
+    setSampleError(null)
     try {
       onFile(await loadSample(name))
     } catch {
-      setSampleError(true)
+      setSampleError(from)
     }
   }
 
@@ -67,15 +68,30 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
     setStarted(true)
   }
   const seeIt = () => scene2.current?.scrollIntoView?.({ behavior: reduced ? 'auto' : 'smooth' })
+  const cleanFromHero = () => {
+    setPicking(true)
+    headingRef.current?.focus({ preventScroll: true }) // already open: the effect will not run again
+    seeIt()
+  }
+  const privacyNote =
+    import.meta.env.VITE_ENGINE === 'browser'
+      ? 'Your file stays on your computer. Cleaning runs in your browser.'
+      : 'Files are deleted after 24 hours. Do not upload sensitive data.'
 
   return (
-    <div className="etl-landing">
+    <div className="etl-landing dark">
       <section className="etl-scene etl-hero" aria-labelledby="hero-title">
         <div className="etl-hero-glow" aria-hidden="true" />
         <div className="etl-hero-grid" aria-hidden="true" />
         <div className="etl-hero-copy">
           <h1 id="hero-title">Mendsheet</h1>
-          <p>Messy spreadsheets in. Clean data out.</p>
+          <p className="etl-tagline">Fix messy spreadsheets. Your file stays with you.</p>
+          <div className="etl-hero-actions">
+            <button type="button" className="etl-primary" onClick={cleanFromHero}>Clean your file</button>
+            <button type="button" className="etl-quiet" onClick={() => void sample(SAMPLES[0].file, 'hero')}>Try a sample file</button>
+          </div>
+          {sampleError === 'hero' && <p role="alert" className="etl-error">Could not load the sample file.</p>}
+          <p className="etl-note">{privacyNote}</p>
         </div>
         <button type="button" className="etl-cue" onClick={seeIt}>
           See it clean
@@ -121,15 +137,11 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
             <div className="etl-samples" role="group" aria-label="Sample files">
               <span>Or try a sample file</span>
               {SAMPLES.map((s) => (
-                <button key={s.file} type="button" className="etl-chip" onClick={() => void sample(s.file)}>{s.label}</button>
+                <button key={s.file} type="button" className="etl-chip" onClick={() => void sample(s.file, 'picker')}>{s.label}</button>
               ))}
             </div>
-            {sampleError && <p role="alert" className="etl-error">Could not load the sample file.</p>}
-            <p className="etl-note">
-              {import.meta.env.VITE_ENGINE === 'browser'
-                ? 'Your file stays on your computer. Cleaning runs in your browser.'
-                : 'Files are deleted after 24 hours. Do not upload sensitive data.'}
-            </p>
+            {sampleError === 'picker' && <p role="alert" className="etl-error">Could not load the sample file.</p>}
+            <p className="etl-note">{privacyNote}</p>
             <button type="button" className="etl-quiet" onClick={() => setPicking(false)}>Back to the demo</button>
           </div>
         ) : (

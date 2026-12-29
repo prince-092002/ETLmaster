@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { AlertTriangle, Check, Layers, Sparkles, X } from 'lucide-react'
+import { useEffect, useId, useState, type ReactNode } from 'react'
+import { AlertTriangle, Check, ChevronRight, Layers, Sparkles, X } from 'lucide-react'
 import { startClean, ApiError } from '@/api/client'
 import type { Decisions, EditedProposal, LeftAlone, Proposal } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
@@ -161,6 +161,60 @@ function LeftAloneList({ items }: { items: LeftAlone[] }) {
   )
 }
 
+const plural = (n: number) => `${n} ${n === 1 ? 'fix' : 'fixes'}`
+const needYou = (n: number) => `${n} ${n === 1 ? 'needs' : 'need'} your decision`
+
+/** A section that opens and closes. `defaultOpen` must not change, so the user stays in charge. */
+function Disclosure({
+  id,
+  title,
+  items,
+  statuses,
+  needs,
+  defaultOpen,
+  className = 'border-border bg-card',
+  icon,
+  children,
+}: {
+  id: string
+  title: string
+  items: Proposal[]
+  statuses: Record<string, Status>
+  needs: (p: Proposal) => boolean
+  defaultOpen: boolean
+  className?: string
+  icon?: ReactNode
+  children: ReactNode
+}) {
+  const approved = items.filter((p) => statuses[p.id] === 'approved').length
+  const waiting = items.filter(needs).length
+  return (
+    <section aria-labelledby={id}>
+      <details open={defaultOpen} className={`group rounded-xl border ${className}`}>
+        <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 rounded-xl p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-4 shrink-0 group-open:rotate-90" aria-hidden="true" />
+          {icon}
+          <h2 id={id} className="min-w-0 text-lg font-semibold break-all">
+            {title}
+          </h2>
+          <span className="flex flex-wrap items-center gap-1.5">
+            <Badge variant="secondary">{plural(items.length)}</Badge>{' '}
+            <Badge variant="outline" className={STATUS_STYLE.approved}>
+              {approved} approved
+            </Badge>{' '}
+            {waiting > 0 && (
+              <Badge variant="outline" className={STATUS_STYLE.undecided}>
+                {needYou(waiting)}
+              </Badge>
+            )}
+          </span>
+        </summary>
+        <div className="space-y-3 px-4 pb-4">{children}</div>
+      </details>
+    </section>
+  )
+}
+
 function AutoMerges({
   items,
   isUndone,
@@ -171,24 +225,11 @@ function AutoMerges({
   onToggle: (p: Proposal, from: string) => void
 }) {
   return (
-    <section
-      aria-labelledby="auto-merges-heading"
-      className="space-y-3 rounded-xl border border-success/30 bg-success-soft p-4"
-    >
-      <div className="flex items-start gap-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
-          <Sparkles className="size-4" aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="auto-merges-heading" className="text-lg font-semibold">
-            Automatic merges
-          </h2>
-          <p className="mt-1 text-sm text-foreground">
-            These spellings differ only by capital letters, accents or spaces, so they are merged
-            without asking. Undo any you want to keep as written.
-          </p>
-        </div>
-      </div>
+    <>
+      <p className="text-sm text-foreground">
+        These spellings differ only by capital letters, accents or spaces, so they are merged
+        without asking. Undo any you want to keep as written.
+      </p>
       {items.map((p) => (
         <div key={p.id} className="rounded-lg border border-border bg-card p-3">
           <h3 className="text-sm font-semibold break-all">Column {p.column}</h3>
@@ -221,7 +262,7 @@ function AutoMerges({
           </ul>
         </div>
       ))}
-    </section>
+    </>
   )
 }
 
@@ -359,6 +400,7 @@ function ProposalCard({
   params,
   ambiguous,
   choiceMade,
+  compact,
   onStatus,
   onEdit,
   onChooseDayfirst,
@@ -368,12 +410,150 @@ function ProposalCard({
   params: Params
   ambiguous: boolean
   choiceMade: boolean
+  compact: boolean
   onStatus: (s: Status) => void
   onEdit: () => void
   onChooseDayfirst: (dayfirst: boolean) => void
 }) {
   const dayfirst = params.dayfirst === true
   const needsChoice = p.rule_id === 'parse_dates' && ambiguous && !choiceMade
+  const [open, setOpen] = useState(false)
+  const titleId = useId()
+  const heading = (
+    <h3 className="text-base font-semibold">
+      {p.column && p.title.endsWith(`: ${p.column}`)
+        ? p.title.slice(0, -(p.column.length + 2))
+        : p.title}
+    </h3>
+  )
+  const destructiveBadge = p.is_destructive && (
+    <Badge variant="destructive" className="gap-1">
+      <AlertTriangle className="size-3" aria-hidden="true" />
+      Destructive
+    </Badge>
+  )
+  const statusBadge = (
+    <span
+      data-testid="status"
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}
+    >
+      {status === 'approved' && <Check className="size-3" aria-hidden="true" />}
+      {status === 'rejected' && <X className="size-3" aria-hidden="true" />}
+      {status === 'undecided' && (
+        <span className="size-1.5 rounded-full bg-current opacity-60" aria-hidden="true" />
+      )}
+      {statusLabel(status, p.mode)}
+    </span>
+  )
+  const details = (
+    <CardContent className="space-y-3 text-sm">
+      <p className="text-muted-foreground">{p.description}</p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Badge variant="outline">
+          {p.severity[0].toUpperCase() + p.severity.slice(1)} severity
+        </Badge>
+        <Badge variant="secondary">{p.rows_affected.toLocaleString()} rows affected</Badge>
+        <Badge variant="secondary">{MODE_LABEL[p.mode]}</Badge>
+        {destructiveBadge}
+        {p.confidence !== null && (
+          <Badge variant="outline">Confidence {Math.round(p.confidence * 100)}%</Badge>
+        )}
+      </div>
+      {p.rule_id === 'parse_dates' && 'dayfirst' in params && (
+        <div className="rounded-lg border border-primary/30 bg-accent p-3">
+          {ambiguous && (
+            <p className="mb-2 text-foreground">
+              These dates could be read two ways (for example 03/04/2024 is either 3 April or 4
+              March). Please check the samples and pick the order that is right.
+            </p>
+          )}
+          <p className="font-medium">
+            Reading dates as: {dayfirst ? 'Day first (31/12/2024)' : 'Month first (12/31/2024)'}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {([true, false] as const).map((val) => (
+              <Button
+                key={String(val)}
+                variant={dayfirst === val ? 'default' : 'outline'}
+                size="sm"
+                className="pointer-coarse:min-h-11"
+                aria-pressed={dayfirst === val}
+                onClick={() => onChooseDayfirst(val)}
+              >
+                {val ? 'Day first' : 'Month first'}
+              </Button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Choosing an order approves this fix. The samples below show the original suggestion.
+          </p>
+        </div>
+      )}
+      {p.rule_id === 'standardize_categories' ? (
+        <MergeList
+          mapping={(params.mapping as Mapping) ?? {}}
+          reasons={(p.params.reasons as Mapping) ?? {}}
+        />
+      ) : (
+        <Samples p={p} />
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Button
+          variant={status === 'approved' ? 'default' : 'outline'}
+          aria-pressed={status === 'approved'}
+          disabled={needsChoice}
+          aria-describedby={needsChoice ? `choose-first-${p.id}` : undefined}
+          onClick={() => onStatus(status === 'approved' ? 'undecided' : 'approved')}
+        >
+          Approve
+        </Button>
+        {needsChoice && (
+          <span id={`choose-first-${p.id}`} className="self-center text-xs text-muted-foreground">
+            Choose day-first or month-first first
+          </span>
+        )}
+        <Button
+          variant={status === 'rejected' ? 'default' : 'outline'}
+          aria-pressed={status === 'rejected'}
+          onClick={() => onStatus(status === 'rejected' ? 'undecided' : 'rejected')}
+        >
+          Reject
+        </Button>
+        {p.editable_params.length > 0 && (
+          <Button variant="outline" onClick={onEdit}>
+            Edit
+          </Button>
+        )}
+      </div>
+    </CardContent>
+  )
+
+  if (compact)
+    return (
+      <li data-testid="proposal-card" className={status === 'rejected' ? 'bg-muted' : ''}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2">
+          <div className="min-w-0 break-words" id={titleId}>
+            {heading}
+          </div>
+          {statusBadge}
+          {destructiveBadge}
+          <span className="text-sm text-muted-foreground">
+            {p.rows_affected.toLocaleString()} rows affected
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            aria-expanded={open}
+            aria-describedby={titleId}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? 'Hide details' : 'Show details'}
+          </Button>
+        </div>
+        {open && details}
+      </li>
+    )
   return (
     <Card
       data-testid="proposal-card"
@@ -383,109 +563,11 @@ function ProposalCard({
     >
       <CardHeader>
         <CardTitle className="flex flex-wrap items-start justify-between gap-2">
-          <h3 className="text-base font-semibold">
-            {p.column && p.title.endsWith(`: ${p.column}`)
-              ? p.title.slice(0, -(p.column.length + 2))
-              : p.title}
-          </h3>
-          <span
-            data-testid="status"
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[status]}`}
-          >
-            {status === 'approved' && <Check className="size-3" aria-hidden="true" />}
-            {status === 'rejected' && <X className="size-3" aria-hidden="true" />}
-            {status === 'undecided' && (
-              <span className="size-1.5 rounded-full bg-current opacity-60" aria-hidden="true" />
-            )}
-            {statusLabel(status, p.mode)}
-          </span>
+          {heading}
+          {statusBadge}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <p className="text-muted-foreground">{p.description}</p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline">
-            {p.severity[0].toUpperCase() + p.severity.slice(1)} severity
-          </Badge>
-          <Badge variant="secondary">{p.rows_affected.toLocaleString()} rows affected</Badge>
-          <Badge variant="secondary">{MODE_LABEL[p.mode]}</Badge>
-          {p.is_destructive && (
-            <Badge variant="destructive" className="gap-1">
-              <AlertTriangle className="size-3" aria-hidden="true" />
-              Destructive
-            </Badge>
-          )}
-          {p.confidence !== null && (
-            <Badge variant="outline">Confidence {Math.round(p.confidence * 100)}%</Badge>
-          )}
-        </div>
-        {p.rule_id === 'parse_dates' && 'dayfirst' in params && (
-          <div className="rounded-lg border border-primary/30 bg-accent p-3">
-            {ambiguous && (
-              <p className="mb-2 text-foreground">
-                These dates could be read two ways (for example 03/04/2024 is either 3 April or 4
-                March). Please check the samples and pick the order that is right.
-              </p>
-            )}
-            <p className="font-medium">
-              Reading dates as: {dayfirst ? 'Day first (31/12/2024)' : 'Month first (12/31/2024)'}
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {([true, false] as const).map((val) => (
-                <Button
-                  key={String(val)}
-                  variant={dayfirst === val ? 'default' : 'outline'}
-                  size="sm"
-                  className="pointer-coarse:min-h-11"
-                  aria-pressed={dayfirst === val}
-                  onClick={() => onChooseDayfirst(val)}
-                >
-                  {val ? 'Day first' : 'Month first'}
-                </Button>
-              ))}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Choosing an order approves this fix. The samples below show the original suggestion.
-            </p>
-          </div>
-        )}
-        {p.rule_id === 'standardize_categories' ? (
-          <MergeList
-            mapping={(params.mapping as Mapping) ?? {}}
-            reasons={(p.params.reasons as Mapping) ?? {}}
-          />
-        ) : (
-          <Samples p={p} />
-        )}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Button
-            variant={status === 'approved' ? 'default' : 'outline'}
-            aria-pressed={status === 'approved'}
-            disabled={needsChoice}
-            aria-describedby={needsChoice ? `choose-first-${p.id}` : undefined}
-            onClick={() => onStatus(status === 'approved' ? 'undecided' : 'approved')}
-          >
-            Approve
-          </Button>
-          {needsChoice && (
-            <span id={`choose-first-${p.id}`} className="self-center text-xs text-muted-foreground">
-              Choose day-first or month-first first
-            </span>
-          )}
-          <Button
-            variant={status === 'rejected' ? 'default' : 'outline'}
-            aria-pressed={status === 'rejected'}
-            onClick={() => onStatus(status === 'rejected' ? 'undecided' : 'rejected')}
-          >
-            Reject
-          </Button>
-          {p.editable_params.length > 0 && (
-            <Button variant="outline" onClick={onEdit}>
-              Edit
-            </Button>
-          )}
-        </div>
-      </CardContent>
+      {details}
     </Card>
   )
 }
@@ -572,10 +654,10 @@ export function FixesScreen() {
   const columns = [
     ...new Set(others.filter((p) => p.column !== null).map((p) => p.column as string)),
   ]
-  const plural = (n: number) => `${n} ${n === 1 ? 'fix' : 'fixes'}`
-  const renderCard = (p: Proposal) => (
+  const renderCard = (p: Proposal, compact: boolean) => (
     <ProposalCard
       key={p.id}
+      compact={compact}
       p={p}
       status={statuses[p.id]}
       params={paramsOf(p)}
@@ -586,6 +668,86 @@ export function FixesScreen() {
       onChooseDayfirst={(dayfirst) => saveEdit(p.id, { ...paramsOf(p), dayfirst })}
     />
   )
+
+  // Undecided and not safely automatic: the user has to look at it.
+  const needs = (p: Proposal) =>
+    statuses[p.id] === 'undecided' &&
+    (p.mode !== 'auto' ||
+      p.is_destructive ||
+      (p.rule_id === 'parse_dates' && isAmbiguous(p) && !chosen[p.id]))
+
+  // Fixed on arrival, like open sections: a card must not collapse under the user's cursor.
+  const [compactAtStart] = useState(() => new Set(others.filter((p) => !needs(p)).map((p) => p.id)))
+  const renderFixes = (items: Proposal[]) => {
+    const full = items.filter((p) => !compactAtStart.has(p.id))
+    const compact = items.filter((p) => compactAtStart.has(p.id))
+    return (
+      <>
+        {full.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-2">{full.map((p) => renderCard(p, false))}</div>
+        )}
+        {compact.length > 0 && (
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+            {compact.map((p) => renderCard(p, true))}
+          </ul>
+        )}
+      </>
+    )
+  }
+
+  const sections: {
+    id: string
+    title: string
+    items: Proposal[]
+    className?: string
+    icon?: ReactNode
+    body: ReactNode
+  }[] = []
+  if (autoMerges.length > 0)
+    sections.push({
+      id: 'auto-merges-heading',
+      title: 'Automatic merges',
+      items: autoMerges,
+      className: 'border-success/30 bg-success-soft',
+      icon: (
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-success/10 text-success">
+          <Sparkles className="size-4" aria-hidden="true" />
+        </span>
+      ),
+      body: <AutoMerges items={autoMerges} isUndone={isUndone} onToggle={toggleMerge} />,
+    })
+  if (tableFixes.length > 0)
+    sections.push({
+      id: 'table-fixes',
+      title: 'Whole table',
+      items: tableFixes,
+      body: renderFixes(tableFixes),
+    })
+  columns.forEach((name, i) => {
+    const group = others.filter((p) => p.column === name)
+    sections.push({
+      id: `col-${i}`,
+      title: `Column ${name}`,
+      items: group,
+      body: (
+        <>
+          {renderFixes(group)}
+          <LeftAloneList items={group.flatMap((p) => p.left_alone ?? [])} />
+        </>
+      ),
+    })
+  })
+  // Fixed on arrival: sections must not move, open or close while the user works through them.
+  const [openAtStart] = useState(
+    () => new Set(sections.filter((s) => s.items.some(needs)).map((s) => s.id)),
+  )
+  const ordered = [...sections].sort(
+    (a, b) => Number(openAtStart.has(b.id)) - Number(openAtStart.has(a.id)),
+  )
+  const waiting = proposals.filter(needs).length
+  const restSafe = proposals
+    .filter((p) => !needs(p))
+    .every((p) => p.mode === 'auto' && statuses[p.id] === 'approved')
 
   async function start() {
     if (!state.datasetId) return
@@ -621,6 +783,16 @@ export function FixesScreen() {
           <CountPill tone="approved" label="Approved" value={count('approved')} />
           <CountPill tone="rejected" label="Rejected" value={count('rejected')} />
           <CountPill tone="undecided" label="Undecided" value={count('undecided')} />
+          {proposals.length > 0 && (
+            <p className="w-full text-sm text-foreground">
+              {waiting === 0 ? 'No fixes need' : `${plural(waiting)} ${waiting === 1 ? 'needs' : 'need'}`}{' '}
+              your decision.
+              {waiting < proposals.length &&
+                (restSafe
+                  ? waiting === 0 ? ' All of them are already approved.' : ' The rest are already approved.'
+                  : ' The rest need nothing more from you.')}
+            </p>
+          )}
         </div>
         <div className="shrink-0">
           <Button variant="outline" onClick={approveAllSafe} aria-describedby="safe-desc">
@@ -641,33 +813,17 @@ export function FixesScreen() {
         </div>
       )}
 
-      {autoMerges.length > 0 && (
-        <AutoMerges items={autoMerges} isUndone={isUndone} onToggle={toggleMerge} />
-      )}
-
-      {tableFixes.length > 0 && (
-        <section aria-labelledby="table-fixes" className="space-y-3">
-          <h2 id="table-fixes" className="flex items-baseline gap-2 text-lg font-semibold">
-            Whole table ({plural(tableFixes.length)})
-          </h2>
-          <div className="grid gap-4 md:grid-cols-2">{tableFixes.map(renderCard)}</div>
-        </section>
-      )}
-
-      {columns.map((name, i) => {
-        const group = others.filter((p) => p.column === name)
-        const left = group.flatMap((p) => p.left_alone ?? [])
-        return (
-          <section key={name} aria-labelledby={`col-${i}`} className="space-y-3">
-            <h2 id={`col-${i}`} className="text-lg font-semibold break-all">
-              Column {name}{' '}
-              <span className="text-base font-normal text-muted-foreground">({plural(group.length)})</span>
-            </h2>
-            <div className="grid gap-4 md:grid-cols-2">{group.map(renderCard)}</div>
-            <LeftAloneList items={left} />
-          </section>
-        )
-      })}
+      {ordered.map(({ body, ...section }) => (
+        <Disclosure
+          key={section.id}
+          {...section}
+          statuses={statuses}
+          needs={needs}
+          defaultOpen={openAtStart.has(section.id)}
+        >
+          {body}
+        </Disclosure>
+      ))}
 
       <div className="app-action-bar">
         {error && (

@@ -118,7 +118,7 @@ describe('resume from the URL', () => {
     } as unknown as UploadResponse)
     render(<App />)
     expect(screen.getByRole('heading', { level: 1, name: 'Mendsheet' })).toBeTruthy()
-    act(() => screen.getByRole('button', { name: 'Clean your file' }).click())
+    act(() => screen.getAllByRole('button', { name: 'Clean your file' })[0].click())
     expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
     await wait(0)
@@ -142,7 +142,7 @@ describe('resume from the URL', () => {
       quality: { score_before: 50, score_after: 80 },
     } as unknown as ProfileResponse)
     render(<App />)
-    act(() => screen.getByRole('button', { name: 'Clean your file' }).click())
+    act(() => screen.getAllByRole('button', { name: 'Clean your file' })[0].click())
     act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
     await wait(0)
     act(() => screen.getByRole('button', { name: 'Continue' }).click())
