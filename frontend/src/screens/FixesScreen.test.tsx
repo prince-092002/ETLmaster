@@ -169,8 +169,8 @@ describe('FixesScreen', () => {
     setup()
     const auto = within(screen.getByRole('region', { name: 'Automatic merges' }))
     expect(auto.queryByRole('button', { name: 'Undo merge of NORTH into North' })).not.toBeInTheDocument()
-    const region = within(screen.getByRole('region', { name: 'Column region' }))
-    expect(region.getByRole('heading', { name: 'Case suggestion' })).toBeInTheDocument()
+    const col = within(region('Column region'))
+    expect(col.getByRole('heading', { name: 'Case suggestion' })).toBeInTheDocument()
     expect(
       within(card('Case suggestion')).getByText(
         'No spelling is used in 80% of rows, so the Title Case spelling "North" is suggested',
