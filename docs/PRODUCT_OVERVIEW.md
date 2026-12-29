@@ -1,20 +1,20 @@
-# ETLmaster — Product Overview
+# Mendsheet — Product Overview
 
 **Category:** Data preparation and quality assurance  
 **Product type:** Browser-based CSV and Excel cleaning application  
 **Status:** Working portfolio product
 
-[Launch ETLmaster](https://etlmaster.vercel.app) · [View source code](https://github.com/prince-092002/ETLmaster)
+[Launch Mendsheet](https://etlmaster.vercel.app) · [View source code](https://github.com/prince-092002/ETLmaster)
 
 ## Product summary
 
-ETLmaster helps analysts turn messy CSV and Excel files into cleaner, reviewable datasets. It combines data profiling, rule-based cleaning, human review, quality comparison, and exportable audit records in one workflow.
+Mendsheet helps analysts turn messy CSV and Excel files into cleaner, reviewable datasets. It combines data profiling, rule-based cleaning, human review, quality comparison, and exportable audit records in one workflow.
 
 ## The need
 
 Data preparation takes time away from analysis. Alteryx's 2025 survey of 1,400 data professionals reports that analysts spend an average of 10–11 hours per week collecting and preparing data. It also reports that 46% identify data quality as a preparation challenge and 76% still use spreadsheets for cleaning.
 
-ETLmaster addresses a focused part of this work: repetitive spreadsheet cleanup and quality checks. It does not claim to replace the analyst's judgment or solve every data-preparation task.
+Mendsheet addresses a focused part of this work: repetitive spreadsheet cleanup and quality checks. It does not claim to replace the analyst's judgment or solve every data-preparation task.
 
 Research:
 - [Alteryx, 2025 State of Data Analysts in the Age of AI](https://media.bitpipe.com/io_32x/io_326741/item_2884688/2025-state-of-data-analysts-in-the-age-of-ai-en.pdf)
@@ -64,7 +64,7 @@ The live site uses React and TypeScript. A Web Worker runs the Python cleaning e
 
 ## Privacy and product limits
 
-The live browser application processes file contents in the browser and does not send them to the ETLmaster API. The current hosted file limit is 20 MB. Results stay in the active browser session and are lost when the user refreshes or closes the tab.
+The live browser application processes file contents in the browser and does not send them to the Mendsheet API. The current hosted file limit is 20 MB. Results stay in the active browser session and are lost when the user refreshes or closes the tab.
 
 ## Technology
 

@@ -21,7 +21,7 @@ import polars as pl
 from engine.ingest import IngestResult
 from engine.models import DatasetProfile, SourceInfo
 
-log = logging.getLogger("data_cleaner.cache")
+log = logging.getLogger("mendsheet.cache")
 
 
 def _engine_fingerprint() -> str:

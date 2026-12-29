@@ -9,7 +9,7 @@ import logging
 from backend.db import fail_job
 from backend.jobs import Context
 
-log = logging.getLogger("data_cleaner.runner")
+log = logging.getLogger("mendsheet.runner")
 
 TOPIC = "dc-jobs"
 RETENTION_SECONDS = 15 * 60      # a poisoned message dies after 15 minutes (max_attempts is not relied on)

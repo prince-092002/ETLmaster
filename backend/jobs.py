@@ -28,7 +28,7 @@ from engine import pipeline
 from engine.errors import EngineError, IngestError
 from engine.models import ApprovedPlan
 
-log = logging.getLogger("data_cleaner.jobs")
+log = logging.getLogger("mendsheet.jobs")
 
 
 @dataclass

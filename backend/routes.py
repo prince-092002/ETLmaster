@@ -30,7 +30,7 @@ from engine.errors import IngestError, PlanError
 from engine.models import DatasetProfile, Decisions
 
 router = APIRouter(prefix="/api")
-log = logging.getLogger("data_cleaner.routes")
+log = logging.getLogger("mendsheet.routes")
 
 ALLOWED = {".csv": "csv", ".xlsx": "xlsx"}
 # Job states the website does not know (CONTRACT 8.8) are shown as failed, with their own error code.

@@ -117,7 +117,7 @@ describe('resume from the URL', () => {
       sheets: [{ name: null, detected_header_row: 0, preview: [['a', 'b']] }],
     } as unknown as UploadResponse)
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'ETLmaster' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Mendsheet' })).toBeTruthy()
     act(() => screen.getByRole('button', { name: 'Clean your file' }).click())
     expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
@@ -187,7 +187,7 @@ describe('browser Back and Forward', () => {
     expect(getProfile).toHaveBeenCalledTimes(1) // in-memory state kept
 
     await go(-3)
-    expect(screen.getByRole('heading', { level: 1, name: 'ETLmaster' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Mendsheet' })).toBeTruthy()
     await go(1)
     expect(heading('Upload your file')).toBeTruthy()
     push.mockRestore()

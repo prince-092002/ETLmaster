@@ -30,7 +30,7 @@ function Shell({ file, onFileUsed }: { file: File | null; onFileUsed: () => void
                 <FileSpreadsheet className="size-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <p className="text-base font-semibold leading-tight tracking-tight">ETLmaster</p>
+                <p className="text-base font-semibold leading-tight tracking-tight">Mendsheet</p>
                 <p className="truncate text-xs text-brand-muted">
                   Profile, clean and document messy spreadsheets
                 </p>
