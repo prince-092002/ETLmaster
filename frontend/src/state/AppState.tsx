@@ -3,12 +3,11 @@ import { buildSearch, parseUrl } from '@/lib/urlState'
 import type { Decisions, ProfileResponse, ResultsResponse, UploadResponse } from '@/api/types'
 
 export const STEPS = [
-  'Upload',
+  'Choose file',
   'Profile',
   'Suggested fixes',
-  'Processing',
-  'Results',
-  'Downloads',
+  'Cleaning',
+  'Your clean file',
 ] as const
 
 export interface AppState {
@@ -85,7 +84,7 @@ export function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-/** Screen changes get a history entry. Processing is replaced so Back never lands on a finished job. */
+/** Screen changes get a history entry. Cleaning is replaced so Back never lands on a finished job. */
 export function historyMode(from: number, to: number): 'push' | 'replace' {
   return from !== to && from !== 3 ? 'push' : 'replace'
 }

@@ -36,6 +36,21 @@ describe('Stepper', () => {
     expect(profileBtn).toBeDisabled()
     expect(profileBtn).toHaveAttribute('aria-disabled', 'true')
     expect(profileBtn).toHaveAttribute('title', 'A job is still running. Wait for it to finish.')
-    expect(screen.getByRole('button', { name: /Processing/ })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Cleaning/ })).toBeEnabled()
+  })
+
+  it('lists five numbered steps, marks done ones in words and the current one with aria-current', () => {
+    setup(2, false)
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1. Choose file (done)',
+      '2. Profile (done)',
+      '3. Suggested fixes',
+      '4. Cleaning',
+      '5. Your clean file',
+    ])
+    expect(screen.getAllByRole('listitem').filter((li) => li.getAttribute('aria-current') === 'step')).toEqual([
+      screen.getByText('3. Suggested fixes').closest('li'),
+    ])
+    expect(screen.getByText('Step 3 of 5: Suggested fixes')).toBeTruthy()
   })
 })

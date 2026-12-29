@@ -1,60 +1,54 @@
 import { cn } from '@/lib/utils'
 import { STEPS, useAppState } from '@/state/AppState'
 
-const PROCESSING = 3
+const CLEANING = 3
 
 export function Stepper() {
   const { state, dispatch } = useAppState()
   const current = state.step
-  // The running job's own screen: profile job -> Profile (1), clean job -> Processing (3).
-  const jobStep = state.profile ? PROCESSING : 1
+  // The running job's own screen: profile job -> Profile (1), clean job -> Cleaning (3).
+  const jobStep = state.profile ? CLEANING : 1
   return (
     <nav aria-label="Progress">
-      <p className="text-sm font-medium text-brand-foreground md:hidden">
+      <p className="text-sm font-medium sm:hidden">
         Step {current + 1} of {STEPS.length}: {STEPS[current]}
       </p>
-      <ol className="hidden md:flex md:items-center md:gap-1.5">
+      <ol className="hidden flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-muted-foreground sm:flex">
         {STEPS.map((label, i) => {
           const isCurrent = i === current
           const done = i < current
-          const locked = state.jobRunning && i !== jobStep && i !== current && (done || i === PROCESSING)
+          const locked = state.jobRunning && i !== jobStep && i !== current && (done || i === CLEANING)
           const clickable = state.jobRunning
             ? i === jobStep && !isCurrent
-            : done && i !== PROCESSING
+            : done && i !== CLEANING
           const body = (
             <>
-              <span
-                className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-colors',
-                  isCurrent && 'border-primary bg-primary text-primary-foreground',
-                  done && !isCurrent && 'border-success-on-brand/40 bg-success-on-brand/10 text-success-on-brand',
-                  !isCurrent && !done && 'border-white/25 text-brand-muted',
-                )}
-                aria-hidden="true"
-              >
-                {done ? '✓' : i + 1}
-              </span>
-              <span
-                className={cn(
-                  'text-sm transition-colors',
-                  isCurrent ? 'font-semibold text-brand-foreground' : done ? 'text-brand-foreground' : 'text-brand-muted',
-                )}
-              >
-                {label}
+              {done && (
+                <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <path d="M2.5 7.5l3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+              <span>
+                {i + 1}. {label}
+                {done && <span className="sr-only"> (done)</span>}
               </span>
             </>
           )
           return (
             <li
               key={label}
-              className="flex items-center gap-1.5"
+              className={cn(
+                'flex items-center gap-1.5 whitespace-nowrap',
+                done && 'text-primary-text',
+                isCurrent && 'border-b-2 border-foreground pb-0.5 font-semibold text-foreground',
+              )}
               aria-current={isCurrent ? 'step' : undefined}
             >
               {clickable ? (
                 <button
                   type="button"
                   onClick={() => dispatch({ type: 'goto', step: i })}
-                  className="flex items-center gap-2 rounded-lg px-1 py-0.5 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="flex items-center gap-1.5 underline-offset-4 hover:underline pointer-coarse:min-h-11"
                 >
                   {body}
                 </button>
@@ -64,19 +58,13 @@ export function Stepper() {
                   disabled
                   aria-disabled="true"
                   title="A job is still running. Wait for it to finish."
-                  className="flex cursor-not-allowed items-center gap-2 rounded-lg px-1 py-0.5 opacity-50"
+                  className="flex cursor-not-allowed items-center gap-1.5 text-muted-foreground"
                 >
                   {body}
                   <span className="sr-only">A job is still running. Wait for it to finish.</span>
                 </button>
               ) : (
-                <span className="flex items-center gap-2 px-1 py-0.5">{body}</span>
-              )}
-              {i < STEPS.length - 1 && (
-                <span
-                  className={cn('mx-1 h-px w-6', done ? 'bg-success-on-brand/50' : 'bg-white/15')}
-                  aria-hidden="true"
-                />
+                body
               )}
             </li>
           )

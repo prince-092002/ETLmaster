@@ -64,7 +64,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('ProfileScreen', () => {
-  it('polls until done then renders score and column cards', async () => {
+  it('polls until done then renders score and column rows', async () => {
     vi.mocked(getJob)
       .mockResolvedValueOnce(job({}))
       .mockResolvedValueOnce(job({ status: 'done', progress_pct: 100 }))
@@ -75,9 +75,9 @@ describe('ProfileScreen', () => {
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(getProfile).toHaveBeenCalledWith('d1')
     expect(screen.getByTestId('overall-score').textContent).toContain('82')
-    expect(screen.getAllByTestId('column-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('column-row')).toHaveLength(2)
     expect(screen.getAllByTitle('whitespace')).toHaveLength(2)
-    expect(screen.getByText('Continue to suggested fixes')).toBeTruthy()
+    expect(screen.getByText('Review suggested fixes')).toBeTruthy()
   })
 
   it('shows the error for a failed job', async () => {
@@ -87,7 +87,7 @@ describe('ProfileScreen', () => {
     setup()
     await act(() => vi.advanceTimersByTimeAsync(2000))
     expect(screen.getByRole('alert').textContent).toBe('Bad file')
-    expect(screen.getByText('Back to upload')).toBeTruthy()
+    expect(screen.getByText('Choose another file')).toBeTruthy()
   })
 
   it('shows an error when loading the profile fails after done', async () => {
@@ -96,7 +96,7 @@ describe('ProfileScreen', () => {
     setup()
     await act(() => vi.advanceTimersByTimeAsync(6000))
     expect(screen.getByRole('alert').textContent).toBe('Profile unavailable')
-    expect(screen.getByText('Back to upload')).toBeTruthy()
+    expect(screen.getByText('Choose another file')).toBeTruthy()
   })
 
   it('shows friendly wording for interrupted jobs', async () => {
@@ -135,7 +135,7 @@ describe('ProfileScreen', () => {
     setup(true)
     await act(() => vi.advanceTimersByTimeAsync(6000))
     expect(getJob).not.toHaveBeenCalled()
-    expect(screen.getAllByTestId('column-card')).toHaveLength(2)
+    expect(screen.getAllByTestId('column-row')).toHaveLength(2)
   })
 
   it('shows a waiting state while the profile job is queued', async () => {
@@ -149,7 +149,7 @@ describe('ProfileScreen', () => {
     vi.mocked(getJob).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
     setup()
     await act(() => vi.advanceTimersByTimeAsync(2000))
-    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please upload the file again.')
+    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please choose the file again.')
   })
 
   it('shows the timeout message from the server', async () => {

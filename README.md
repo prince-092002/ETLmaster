@@ -117,17 +117,17 @@ See [evaluation methodology and results](evaluation/RESULTS.md).
 
 ## Product screenshots
 
-| Upload | Data profile |
+| Choose file | Data profile |
 |---|---|
-| ![Upload screen](assets/screenshots/desktop-1-upload.jpg) | ![Profile screen](assets/screenshots/desktop-2-profile.jpg) |
+| ![Choose file screen](assets/screenshots/desktop-1-upload.jpg) | ![Profile screen](assets/screenshots/desktop-2-profile.jpg) |
 
 | Suggested fixes | Cleaning results |
 |---|---|
 | ![Suggested fixes screen](assets/screenshots/desktop-3-fixes.jpg) | ![Results screen](assets/screenshots/desktop-5-results.jpg) |
 
-| Downloads | Mobile experience |
+| Landing page | Mobile experience |
 |---|---|
-| ![Downloads screen](assets/screenshots/desktop-6-downloads.jpg) | ![Mobile screen](assets/screenshots/mobile-1-upload.jpg) |
+| ![Landing page](assets/screenshots/desktop-0-landing.jpg) | ![Mobile screen](assets/screenshots/mobile-1-upload.jpg) |
 
 ## Privacy and deployment
 

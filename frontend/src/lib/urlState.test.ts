@@ -10,7 +10,7 @@ describe('url state', () => {
     expect(buildSearch({ step: 4, datasetId: D, jobId: null })).toBe(`?d=${D}&s=results`)
   })
 
-  it('writes nothing on the upload screen or without a dataset', () => {
+  it('writes nothing on the Choose file screen or without a dataset', () => {
     expect(buildSearch({ step: 0, datasetId: D, jobId: J })).toBe('')
     expect(buildSearch({ step: 3, datasetId: null, jobId: null })).toBe('')
   })
@@ -18,6 +18,10 @@ describe('url state', () => {
   it('reads what it wrote', () => {
     expect(parseUrl(`?d=${D}&j=${J}&s=processing`)).toEqual({ datasetId: D, jobId: J, step: 3 })
     expect(parseUrl(`?d=${D}&s=fixes`)).toEqual({ datasetId: D, jobId: null, step: 2 })
+  })
+
+  it('reads the old downloads screen as results', () => {
+    expect(parseUrl(`?d=${D}&j=${J}&s=downloads`)).toEqual({ datasetId: D, jobId: J, step: 4 })
   })
 
   it('defaults to the profile screen when only a dataset is given', () => {

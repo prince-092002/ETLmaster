@@ -1,6 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as client from '@/api/client'
 
 const getResults = (client as unknown as { __spy: ReturnType<typeof vi.fn> }).__spy
@@ -9,14 +9,17 @@ import { AppStateProvider, useAppState } from '@/state/AppState'
 import { ResultsScreen } from './ResultsScreen'
 
 // vitest flags rejections that pass through a vi.fn as unhandled, so the failing case bypasses the spy.
-const hoisted = vi.hoisted(() => ({ fail: false, startDownload: vi.fn() }))
-vi.mock('@/api/client', () => {
+const hoisted = vi.hoisted(() => ({ fail: false, startDownload: vi.fn(), prepareExcel: vi.fn() }))
+vi.mock('@/api/client', async (original) => {
+  const { ApiError } = await original<typeof import('@/api/client')>()
   const spy = vi.fn()
   return {
     getResults: (...args: unknown[]) =>
       hoisted.fail ? Promise.reject(new Error('boom')) : (spy as (...a: unknown[]) => unknown)(...args),
     downloadUrl: (d: string, n: string) => `/api/datasets/${d}/downloads/${n}`,
     startDownload: hoisted.startDownload,
+    prepareExcel: hoisted.prepareExcel,
+    ApiError,
     __spy: spy,
   }
 })
@@ -55,7 +58,7 @@ function Seed({ res }: { res: ResultsResponse | null }) {
   const { dispatch } = useAppState()
   const [ready, setReady] = useState(false)
   useEffect(() => {
-    dispatch({ type: 'uploaded', upload: { dataset_id: 'd1' } as UploadResponse })
+    dispatch({ type: 'uploaded', upload: { dataset_id: 'd1', filename: 'sales_orders_messy.csv', expires_at: '2030-01-02T03:04:05Z' } as UploadResponse })
     if (res) dispatch({ type: 'results_loaded', results: res })
     dispatch({ type: 'goto', step: 4 })
     setReady(true)
@@ -73,19 +76,20 @@ beforeEach(() => {
   hoisted.fail = false
   getResults.mockReset()
   hoisted.startDownload.mockReset()
+  hoisted.prepareExcel.mockReset()
 })
+afterEach(() => vi.unstubAllEnvs())
 
 describe('ResultsScreen', () => {
-  it('renders scores, tiles, warnings and column new/removed', () => {
+  it('renders scores, totals, warnings and column new/removed', () => {
     setup(results({ warnings: ['Careful'] }))
-    expect(screen.getByTestId('headline').textContent).toMatch(/60 → 90\.5.*Up 30\.5 points/)
-    expect(screen.getAllByTestId('tile')).toHaveLength(4)
-    expect(screen.getByText('200 → 195 (5 removed)')).toBeTruthy()
+    expect(screen.getByTestId('outcome').textContent).toMatch(/from 60\.0 to 90\.5, up 30\.5 points\./)
+    expect(screen.getByTestId('totals').textContent).toBe('200 rows before, 195 after. 1 column removed, 2 added.')
     expect(screen.getByRole('status').textContent).toMatch(/Careful/)
     const rows = screen.getAllByTestId('column-row')
     expect(rows[1].textContent).toMatch(/new/)
     expect(rows[2].textContent).toMatch(/removed/)
-    expect(screen.getByText('Showing 1-1 of 120')).toBeTruthy()
+    expect(screen.getByText(/^Showing 1-1 of 120 logged changes/)).toBeTruthy()
   })
 
   it('shows before, after and change for overall and five dimensions', () => {
@@ -93,8 +97,8 @@ describe('ResultsScreen', () => {
     const rows = screen.getAllByTestId('dimension-row')
     expect(rows).toHaveLength(6)
     expect(rows[0].textContent).toMatch(/Overall/)
-    expect(rows[0].textContent).toMatch(/60\.090\.5\+30\.5up 30\.5/)
-    expect(rows[2].textContent).toMatch(/Validity.*70.069.0-1\.0down 1\.0/)
+    expect(rows[0].textContent).toMatch(/60\.090\.5up 30\.5/)
+    expect(rows[2].textContent).toMatch(/Validity.*70\.069\.0down 1\.0/)
     expect(rows[4].textContent).toMatch(/unchanged/)
     expect(rows[5].textContent).toMatch(/up 30\.5/)
   })
@@ -109,7 +113,7 @@ describe('ResultsScreen', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(getResults).toHaveBeenLastCalledWith('d1', { limit: 50, offset: 50 }))
-    fireEvent.change(screen.getByLabelText('Action'), { target: { value: 'approved' } })
+    fireEvent.change(screen.getByLabelText('How'), { target: { value: 'approved' } })
     await waitFor(() =>
       expect(getResults).toHaveBeenLastCalledWith('d1', { limit: 50, offset: 0, action: 'approved' }),
     )
@@ -146,7 +150,7 @@ describe('ResultsScreen', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
     await waitFor(() => expect(getResults).toHaveBeenCalledWith('d1', { limit: 50, offset: 50 }))
-    await waitFor(() => expect(screen.getByText('Showing 51-51 of 120')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^Showing 51-51 of 120 logged changes/)).toBeTruthy())
   })
 
   it('shows 11-column change records (with reason) from the server', async () => {
@@ -161,34 +165,54 @@ describe('ResultsScreen', () => {
     }
     getResults.mockResolvedValue(results({ changes: withReason }))
     setup()
-    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'coerce_numeric' } })
-    await waitFor(() => expect(screen.getByText('Showing 1-2 of 2')).toBeTruthy())
+    fireEvent.change(screen.getByLabelText('Fix'), { target: { value: 'coerce_numeric' } })
+    await waitFor(() => expect(screen.getByText(/^Showing 1-2 of 2 logged changes/)).toBeTruthy())
     const rows = screen.getAllByTestId('change-row')
     expect(rows).toHaveLength(2)
-    expect(rows[0].textContent).toMatch(/city.*Merge spelling variants.*Chicago.*CHICAGO.*Automatic/)
-    expect(rows[1].textContent).toMatch(/day.*Standardise dates.*1\/2\/24.*2024-01-02.*Approved/)
+    expect(rows[0].textContent).toMatch(/Merge spelling variants.*city.*Chicago.*CHICAGO.*Automatic/)
+    expect(rows[1].textContent).toMatch(/Standardise dates.*day.*1\/2\/24.*2024-01-02.*Approved by you/)
   })
 
   it.each([
-    [q(80), q(70), /80 → 70.*Down 10 points/],
-    [q(80), q(80), /80 → 80.*No change/],
-    [q(NaN), q(80), /^Quality score not available$/],
-  ])('states a score that did not improve or is missing', (before, after, text) => {
+    [q(80), q(70), 'The quality score went from 80.0 to 70.0, down 10 points. 100 cells were changed and 5 rows removed.'],
+    [q(80), q(80), 'The quality score did not change: 80.0. 100 cells were changed and 5 rows removed.'],
+    [q(NaN), q(80), '100 cells were changed and 5 rows removed.'],
+    // null survives JSON where NaN does not; null minus a number is a number, so it needs its own guard.
+    [q(null as never), q(80), '100 cells were changed and 5 rows removed.'],
+    [q(80), q(null as never), '100 cells were changed and 5 rows removed.'],
+  ])('states a score that did not improve, and leaves the clause out when a score is missing', (before, after, text) => {
     setup(results({ before, after }))
-    expect(screen.getByTestId('headline').textContent).toMatch(text)
-    expect(screen.getByTestId('headline').textContent).not.toMatch(/NaN/)
+    expect(screen.getByTestId('outcome').textContent).toBe(text)
+    expect(document.body.textContent).not.toMatch(/NaN|null/)
   })
 
-  it('leads with the outcome and a one-line summary', () => {
+  it('has one h1, one solid button, and the clean file name with its row count', () => {
     setup()
-    expect(screen.getByText('100 cells changed and 5 rows removed.')).toBeTruthy()
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Your clean file is ready'])
+    expect(
+      screen.getAllByRole('button').filter((b) => b.classList.contains('bg-primary')).map((b) => b.textContent),
+    ).toEqual(['Download clean file'])
+    expect(screen.getByText('sales_orders_messy_clean.csv, 195 rows')).toBeTruthy()
   })
 
-  it('downloads the clean CSV from the headline and links on to the other files', () => {
+  it('filters by kind of change and marks the current filter', async () => {
+    getResults.mockResolvedValue(results({ changes: page(5) }))
+    setup()
+    const filters = within(screen.getByRole('group', { name: 'Filter changes' }))
+    expect(filters.getByRole('button', { name: 'All changes' })).toHaveAttribute('aria-current', 'true')
+    fireEvent.click(filters.getByRole('button', { name: 'Rows removed' }))
+    await waitFor(() =>
+      expect(getResults).toHaveBeenLastCalledWith('d1', { limit: 50, offset: 0, change_type: 'row_removed' }),
+    )
+    expect(filters.getByRole('button', { name: 'Rows removed' })).toHaveAttribute('aria-current', 'true')
+    expect(filters.getByRole('button', { name: 'All changes' })).not.toHaveAttribute('aria-current')
+    await screen.findByText(/of 5 logged changes/)
+  })
+
+  it('downloads the clean CSV from the headline', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Download clean file' }))
     expect(hoisted.startDownload).toHaveBeenCalledWith('/api/datasets/d1/downloads/clean.csv')
-    expect(screen.getByRole('button', { name: 'Continue to report, change log and recipe' })).toBeTruthy()
   })
 
   it('shows plain rule names while filtering by the rule id', async () => {
@@ -196,7 +220,7 @@ describe('ResultsScreen', () => {
     setup()
     expect(screen.getByRole('option', { name: 'Read numbers as numbers' }).getAttribute('value')).toBe('coerce_numeric')
     expect(screen.queryByText('coerce_numeric')).toBeNull()
-    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'coerce_numeric' } })
+    fireEvent.change(screen.getByLabelText('Fix'), { target: { value: 'coerce_numeric' } })
     await waitFor(() => expect(getResults).toHaveBeenCalledWith('d1', { limit: 50, offset: 0, rule_id: 'coerce_numeric' }))
   })
 
@@ -211,7 +235,67 @@ describe('ResultsScreen', () => {
   it('shows an error state', async () => {
     hoisted.fail = true
     setup()
-    fireEvent.change(screen.getByLabelText('Rule'), { target: { value: 'coerce_numeric' } })
+    fireEvent.change(screen.getByLabelText('Fix'), { target: { value: 'coerce_numeric' } })
     expect(await screen.findByText('boom')).toBeTruthy()
+  })
+})
+
+describe('ResultsScreen other files', () => {
+  const excelButton = () => screen.getByRole('button', { name: 'Download sales_orders_messy_clean.xlsx' })
+
+  it('offers Excel, report, change log and recipe, and when they expire', () => {
+    setup()
+    expect(screen.getAllByTestId('other-file')).toHaveLength(4)
+    for (const n of ['report.html', 'recipe.yaml', 'changelog.csv']) {
+      const a = screen.getByRole('link', { name: `Download sales_orders_messy_${n}` })
+      expect(a.getAttribute('href')).toBe(`/api/datasets/d1/downloads/${n}`)
+      expect(a.getAttribute('download')).toBe(`sales_orders_messy_${n}`)
+    }
+    expect(excelButton()).toBeEnabled()
+    const open = screen.getByRole('link', { name: 'Open in new tab' })
+    expect(open.getAttribute('href')).toBe('/api/datasets/d1/downloads/report.html')
+    expect(open.getAttribute('target')).toBe('_blank')
+    expect(open.getAttribute('rel')).toBe('noopener')
+    expect(screen.getByText(/24 hours after upload \(expires/)).toBeTruthy()
+  })
+
+  it('says the files only live in this tab in browser mode', () => {
+    vi.stubEnv('VITE_ENGINE', 'browser')
+    setup()
+    expect(
+      screen.getByText('These files exist only in this browser tab. Download what you need before you close or reload it.'),
+    ).toBeTruthy()
+    expect(screen.queryByText(/24 hours/)).toBeNull()
+  })
+
+  it('shows "Preparing your Excel file" and then starts the download', async () => {
+    let finish: (v: { ready: boolean }) => void = () => {}
+    hoisted.prepareExcel.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+    setup()
+    fireEvent.click(excelButton())
+    expect(screen.getByRole('status')).toHaveTextContent('Preparing your Excel file')
+    expect(screen.getByRole('button', { name: 'Preparing sales_orders_messy_clean.xlsx' })).toBeDisabled()
+    expect(hoisted.startDownload).not.toHaveBeenCalled()
+    finish({ ready: true })
+    await waitFor(() => expect(hoisted.startDownload).toHaveBeenCalledWith('/api/datasets/d1/downloads/clean.xlsx'))
+    await waitFor(() => expect(excelButton()).toBeEnabled())
+    expect(screen.queryByText(/Preparing your Excel file/)).not.toBeInTheDocument()
+  })
+
+  it('an Excel failure shows a message and leaves the other downloads usable', async () => {
+    hoisted.prepareExcel.mockRejectedValue(new client.ApiError(500, 'excel_failed', 'The Excel file could not be built.'))
+    setup()
+    fireEvent.click(excelButton())
+    expect(await screen.findByRole('alert')).toHaveTextContent('The Excel file could not be built.')
+    expect(hoisted.startDownload).not.toHaveBeenCalled()
+    expect(excelButton()).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Download clean file' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'Download sales_orders_messy_report.html' })).toBeInTheDocument()
+  })
+
+  it('Clean another file starts over', () => {
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'Clean another file' }))
+    expect(screen.getByText(/No results are available/)).toBeTruthy()
   })
 })

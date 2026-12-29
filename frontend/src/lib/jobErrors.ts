@@ -1,7 +1,7 @@
 export const expiredMessage = () =>
   import.meta.env.VITE_ENGINE === 'browser'
     ? 'This result is no longer in this browser tab. Please choose the file again.'
-    : 'This result has expired. Please upload the file again.'
+    : 'This result has expired. Please choose the file again.'
 
 const CODE_FALLBACKS: Record<string, string> = {
   job_timeout: 'This file took too long to process. Try a smaller file.',
