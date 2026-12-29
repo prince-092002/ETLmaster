@@ -24,6 +24,7 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 // one act per step: each step's timer is scheduled by an effect after the previous render
@@ -97,7 +98,6 @@ describe('Landing', () => {
     render(<Landing onFile={() => {}} />)
     const hero = within(screen.getByRole('region', { name: 'Mendsheet' }))
     expect(hero.getByText('Fix messy spreadsheets. Your file stays with you.')).toBeTruthy()
-    vi.unstubAllEnvs()
   })
 
   it('opens the file picker from the hero button and focuses it, also when already open', () => {
