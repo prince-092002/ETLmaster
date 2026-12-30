@@ -453,6 +453,17 @@ describe('FixesScreen', () => {
     expect(screen.queryByRole('button', { name: 'Approve all safe fixes' })).not.toBeInTheDocument()
   })
 
+  it('leaves a rejected fix rejected when approving all safe fixes', async () => {
+    const u = userEvent.setup()
+    seedProfile = { ...profile, proposals: [prop({ id: 'r', column: 'one' }), prop({ id: 'u', column: 'two' })] }
+    setup()
+    await open(u, 'one', TRIM)
+    await u.click(reject())
+    await u.click(screen.getByRole('button', { name: 'Approve all safe fixes' }))
+    expect(status('one', TRIM)).toBe('Rejected')
+    expect(status('two', TRIM)).toBe('Approved')
+  })
+
   it('never guesses rows or columns for the empty rows and columns fix', () => {
     const column = { row_id: null, before: 'unnamed', after: null }
     const row = { row_id: 7, before: '{"a": null}', after: null }

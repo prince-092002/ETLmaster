@@ -563,7 +563,7 @@ export function FixesScreen() {
   const approveAllSafe = () => {
     setStatuses((m) => {
       const next = { ...m }
-      for (const p of proposals) if (isSafe(p, isAmbiguous(p))) next[p.id] = 'approved'
+      for (const p of proposals) if (isSafe(p, isAmbiguous(p)) && next[p.id] !== 'rejected') next[p.id] = 'approved'
       return next
     })
     // The button goes away with the last safe fix, so focus moves to the new count.
