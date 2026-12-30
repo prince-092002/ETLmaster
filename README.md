@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="https://etlmaster.vercel.app"><strong>Launch Mendsheet</strong></a>
+  <a href="https://mendsheet.vercel.app"><strong>Launch Mendsheet</strong></a>
   ·
   <a href="#how-it-works">How it works</a>
   ·

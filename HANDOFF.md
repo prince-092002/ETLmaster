@@ -7,16 +7,20 @@ New session: read this file and CONTRACT.md first, before anything else.
 Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
 
 ## Current position
-- **Phase:** 1, M7 production readiness. Step 1 (engine blockers, PR #3) and M7.2 (live-site blockers, PR #4, merge commit 76dd620, 2026-12-29) are merged to `main` and M7.2 is deployed; all eight audit release blockers are closed. M7.3 (rename to Mendsheet) is in progress on branch `rename/mendsheet` (from 76dd620), uncommitted, no PR. Not tagged.
-- **Live:** https://etlmaster.vercel.app (renamed 2026-12-13; the old data-cleaner-beta.vercel.app was removed at the owner's request and now returns 404), a static site: the engine runs in the visitor's browser (Pyodide). The landing, rename, UI pass and dark theme are committed and live. Project `data-cleaner` is connected to GitHub (`main` is production; branch pushes make protected previews).
-- **Repo:** https://github.com/prince-092002/ETLmaster (public, MIT). The local `origin` remote still points at the old `data-cleaner.git` address. Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
-- **Waiting for:** the owner's go to commit `rename/mendsheet` and open a PR.
+- **Phase:** 1, M7 production readiness. M7.1 (PR #3), M7.2 (PR #4) and M7.3 (rename to Mendsheet, PR #5, merge commit 41f0b59, 2026-12-29) are merged to `main`. M7.4 (UI pass) is done and judge-reviewed on branch `ui/pass-m7-3` (from 41f0b59), uncommitted at the owner's instruction, no PR. Not tagged.
+- **Live:** https://mendsheet.vercel.app (added 2026-12-29 when, at the owner's request, the Vercel project was renamed `data-cleaner` -> `mendsheet`); the old https://etlmaster.vercel.app still works (not removed). A static site: the engine runs in the visitor's browser (Pyodide). The app is always dark (`<html class="dark">`). `main` is production; branch pushes make protected previews.
+- **Repo:** https://github.com/prince-092002/ETLmaster (public, MIT; not yet renamed). The local `origin` remote still points at the old `data-cleaner.git` address. Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
+- **Waiting for:** the owner's go to commit `ui/pass-m7-3` and open a PR ("no commit until you say").
 
-## Last milestone summary (M7.3 rename to Mendsheet, 2026-12-29, in progress)
-- Renamed: visible name (`index.html`, `App.tsx`, `Landing.tsx` and App test), README, `docs/PRODUCT_OVERVIEW.md`, FastAPI title, HTML report footer (and the example report), loggers `data_cleaner.*` -> `mendsheet.*`, package `data-cleaner` -> `mendsheet`.
-- Not renamed on purpose: the URLs https://etlmaster.vercel.app and github.com/prince-092002/ETLmaster (they still work until the owner renames them); `DC_` variables (would break server-mode config); the BA docs (only the owner edits them; they keep the old name); `CLAUDE.md` (has the owner's uncommitted edits; title still says ETLmaster); historical documents (`evaluation/PONYTAIL_AUDIT.md`, ADR); the README screenshots in `assets/screenshots/` (five of six still show a "Data Cleaner" header; recapture after the UI pass). The renamed pages were not viewed in a real browser. CONTRACT.md has no product name, so it is unchanged.
-- Tests: 562 Python passed, 7 skipped; frontend 145 passed; lint 0 errors; tsc clean; `build:browser` OK.
-- M7.2 closed: PR #4 merged 2026-12-29 and deployed (production serves the new security headers). The owner confirmed a sample file cleans on the Vercel preview. One review-bot round: two findings checked, neither a bug; one code comment added.
+## Last milestone summary (M7.4 UI pass, 2026-12-29, uncommitted)
+- Landing first screen: tagline "Fix messy spreadsheets. Your file stays with you.", primary "Clean your file" (opens the picker), "Try a sample file", privacy line. Demo scene unchanged.
+- Suggested fixes: each column, the whole-table fixes and automatic merges are native `<details>` sections; only sections needing a decision start open and come first; other fixes are one-line rows with "Show details" (Destructive badge kept). What is sent to the engine is unchanged. Sales sample: 4,178 px desktop / 6,443 px at 375 px (about 7,000 / 13,700 before).
+- Results: leads with "Quality score X → Y", change in words, cells/rows summary and a primary "Download clean file"; warnings directly under; plain rule names from `frontend/src/lib/ruleNames.ts` (filter still sends rule ids); removed rows are a table, not JSON.
+- One look: `landing.css` uses the theme tokens; dark `--border` #1A2233 -> #2A3550, `--input` #243049 -> #5B6780; one solid 2px focus outline in the base layer (faint rings removed from button, input, select, Results select); 44 px coarse-pointer minimum on small buttons.
+- README screenshots (all six) retaken and show Mendsheet; README and `docs/PRODUCT_OVERVIEW.md` links point to mendsheet.vercel.app (on this branch).
+- Tests: frontend 166 passed; lint 0 errors; tsc clean; `build:browser` OK. No Python changed, Python suite not re-run (562 passed, 7 skipped at 41f0b59).
+- Real browser (built site, production headers): landing desktop and 375 px; full flow to Results and Downloads; "Download clean file" gives `sales_orders_messy_clean.csv` with cleaned data in browser mode, and the same file from the API in server mode; focus ring visible; no console errors.
+- Judge: ESCALATE (FABLE: no), all fixed: "safe and already approved" was wrong for auto-approved destructive fixes (now "The rest are already approved."); Destructive badge missing on compact rows; one missed focus style; download not yet clicked (now verified in both modes).
 
 ## Decisions made
 - 2026-11-11 (M0, summarised) Repo root is the working folder. Change log has a `change_type` field. Auto fixes are listed and can be rejected; an unanswered suggestion is not applied. "Try a sample file" uses the normal upload endpoint. Added `engine/models.py`, `engine/rules/base.py`, `engine/errors.py`.
@@ -48,6 +52,7 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 - 2026-12-28 (M7.2) Library versions are pinned to those the Python suite runs against. Back is cancelled during a running job (matches the Stepper lock). No router library.
 - 2026-12-28 (M7.2) No subresource integrity for Pyodide's loader: a dynamic import cannot carry it; a version-pinned URL plus a CSP path limit is used instead. CONTRACT.md not changed in this milestone.
 - 2026-12-29 (M7.3) Owner decision: the product is renamed from ETLmaster to **Mendsheet**. Why: the tool is not really ETL and "Master" reads like a course; of four candidates (Mendsheet, Tidyrows, Rowmend, Sheetmend) only Mendsheet had nothing found under the exact name (.com/.app/.io unregistered, no US trademark hits, no GitHub/npm/PyPI use); the other three have competing spreadsheet-cleaning products.
+- 2026-12-29 (M7.4) Sections and compact rows are fixed at first show so nothing moves under the user; native `<details>` rather than a new component; two "Clean your file" buttons on the landing are accepted (same name, same action); light-theme tokens left unchanged because the app never runs light; flag-only fixes count as needing a decision.
 
 ## Open questions and known issues
 - Name not formally cleared: EU, UK and WIPO trademarks could not be queried. "Mend" alone is a crowded mark; a software firm named Mindsheet exists. Owner should register mendsheet.com.
@@ -76,15 +81,15 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 - M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand.
 - M7.2 known: after a failed clean, one Back press can appear to do nothing (duplicate entry); a multi-step Back to the landing page during a job closes the app view.
 - CONTRACT.md still does not state the UTC offset range, and the CONTRACT edits merged with PR #3 still need the owner's explicit approval.
-- UI behaviour, listed earlier and not changed: no "Try again" after a failed job; a RestoreGate network error forces Start over; re-clicking an active Approve/Reject resets it; "Approve all safe" reports no count; rule filter shows technical rule ids; after reopening a link downloads are named `data_*`.
+- UI behaviour, listed earlier and not changed: no "Try again" after a failed job; a RestoreGate network error forces Start over; re-clicking an active Approve/Reject resets it; "Approve all safe" reports no count; after reopening a link downloads are named `data_*`.
 - Not checked: the 2 s demo timing in a visible Browser pane; first load on a slow phone; a real phone; Polars 1.33 vs 2.1 only on bundled files; clevercsv-only dialects use csv.Sniffer in the browser.
+- M7.4: after browser Back then Forward, earlier-approved fixes come back as compact rows; flag-only fixes count as "need your decision" while their badge says "Runs unless rejected"; the Results score guard handles NaN but not null (not reachable under the current contract); "Your file stays with you" is not true in server mode (local only), where the note says files are deleted after 24 hours; not tested with a screen reader or on a real phone.
 - Later: show the `reason` column, narrow the "no"/"key" id tokens, add the trigger to the engine/cache.py shortcut, decide on unused Vercel env vars, Neon and Blob; remove `data-cleaner-spike` (keep the shared Neon database) and branch `spike-vercel`.
 
 ## Next steps
-1. Owner: give the go to commit `rename/mendsheet` and open a PR (merging deploys the live site).
-2. Owner only: rename the GitHub repo, change the Vercel address/project name, register the domain, update the BA docs and the CLAUDE.md title.
-3. UI pass (step 3), then recapture the README screenshots, with the new name and the proposed tagline "Fix messy spreadsheets. Your file stays with you.": landing hero with upload CTA, collapse repeated per-column fix cards, plain names in place of rule ids, one visual system, results lead with score change and Download.
-4. The should-fix items, privacy page, CI lint + build:browser, release tag (step 4).
+1. Owner: give the go to commit `ui/pass-m7-3` and open a PR (merging deploys the live site).
+2. Owner only: rename the GitHub repo, register mendsheet.com, EU/UK trademark check, update the BA docs and the CLAUDE.md title, decide whether to retire etlmaster.vercel.app.
+3. Step 4: remaining should-fix items, privacy page, CI lint + build:browser, release tag.
 
 ## How to run
 ```bash
@@ -131,3 +136,5 @@ The existing `.venv` has all Python dependencies. Storage location can be change
 - 2026-12-28 | M7.2 Live-site blockers | Done, judge findings fixed, uncommitted, no PR. Pins, Back/Forward, `k` validation, security headers, error boundary. 562 Python passed, 7 skipped; 145 frontend; lint 0 errors; build:browser OK.
 - 2026-12-29 | M7.2 merged | PR #4 merged (76dd620) and deployed; owner confirmed a sample file cleans on the preview. All eight audit release blockers closed.
 - 2026-12-29 | M7.3 Rename to Mendsheet | In progress on `rename/mendsheet`, uncommitted, no PR.
+- 2026-12-29 | M7.3 merged | PR #5 merged (41f0b59); live site shows Mendsheet; Vercel project renamed to mendsheet and mendsheet.vercel.app added.
+- 2026-12-29 | M7.4 UI pass | Done, judge findings fixed, uncommitted on `ui/pass-m7-3`, no PR. Landing first screen, collapsible fixes, results lead, one look, screenshots. 166 frontend tests, lint 0 errors, tsc clean, build:browser OK.

@@ -4,7 +4,7 @@
 **Product type:** Browser-based CSV and Excel cleaning application  
 **Status:** Working portfolio product
 
-[Launch Mendsheet](https://etlmaster.vercel.app) · [View source code](https://github.com/prince-092002/ETLmaster)
+[Launch Mendsheet](https://mendsheet.vercel.app) · [View source code](https://github.com/prince-092002/ETLmaster)
 
 ## Product summary
 

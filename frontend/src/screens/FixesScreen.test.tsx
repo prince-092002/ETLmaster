@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect, useState } from 'react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startClean } from '@/api/client'
 import type { Proposal, ProfileResponse, UploadResponse } from '@/api/types'
 import { AppStateProvider, useAppState } from '@/state/AppState'
@@ -107,12 +107,13 @@ function Probe() {
   )
 }
 let seedRunning = false
+let seedProfile = profile
 function Seed() {
   const { dispatch } = useAppState()
   const [ready, setReady] = useState(false)
   useEffect(() => {
     dispatch({ type: 'uploaded', upload: { dataset_id: 'd1' } as UploadResponse })
-    dispatch({ type: 'profile_loaded', profile })
+    dispatch({ type: 'profile_loaded', profile: seedProfile })
     dispatch({ type: 'goto', step: 2 })
     if (seedRunning) dispatch({ type: 'job_started', jobId: 'j0' })
     setReady(true)
@@ -133,20 +134,27 @@ const setup = () =>
 const card = (title: string) =>
   screen.getByRole('heading', { name: title }).closest('[data-testid="proposal-card"]') as HTMLElement
 const status = (title: string) => within(card(title)).getByTestId('status').textContent
+const region = (name: string) => screen.getByRole('region', { name })
+const openRow = (u: ReturnType<typeof userEvent.setup>, title: string) =>
+  u.click(within(card(title)).getByRole('button', { name: 'Show details' }))
+const details = (name: string) => region(name).querySelector('details') as HTMLDetailsElement
+const summary = (name: string) => details(name).querySelector('summary') as HTMLElement
 
 beforeEach(() => {
   seedRunning = false
+  seedProfile = profile
   vi.mocked(startClean).mockReset()
 })
 
 describe('FixesScreen', () => {
-  it('groups fixes by column', () => {
+  it('groups fixes by column', async () => {
+    const u = userEvent.setup()
     setup()
-    const col = (name: string) =>
-      screen.getByRole('region', { name: new RegExp(`^Column ${name} \\(`) })
+    const col = (name: string) => region(`Column ${name}`)
     expect(within(col('c')).getAllByTestId('proposal-card')).toHaveLength(5)
     expect(within(col('amb')).getByRole('heading', { name: 'Ambiguous dates' })).toBeInTheDocument()
     expect(within(col('region')).getByRole('heading', { name: 'Categories' })).toBeInTheDocument()
+    await openRow(u, 'Auto fix')
     expect(within(card('Auto fix')).getByText('(empty)')).toBeInTheDocument()
   })
 
@@ -161,8 +169,8 @@ describe('FixesScreen', () => {
     setup()
     const auto = within(screen.getByRole('region', { name: 'Automatic merges' }))
     expect(auto.queryByRole('button', { name: 'Undo merge of NORTH into North' })).not.toBeInTheDocument()
-    const region = within(screen.getByRole('region', { name: /^Column region/ }))
-    expect(region.getByRole('heading', { name: 'Case suggestion' })).toBeInTheDocument()
+    const col = within(region('Column region'))
+    expect(col.getByRole('heading', { name: 'Case suggestion' })).toBeInTheDocument()
     expect(
       within(card('Case suggestion')).getByText(
         'No spelling is used in 80% of rows, so the Title Case spelling "North" is suggested',
@@ -175,7 +183,7 @@ describe('FixesScreen', () => {
 
   it('lists values left alone with a count and reason', () => {
     setup()
-    const left = within(screen.getByRole('region', { name: /^Column region/ }))
+    const left = within(screen.getByRole('region', { name: 'Column region' }))
     expect(left.getByText('Zed')).toBeInTheDocument()
     expect(left.getByText('"Zed" does not look like a typo')).toBeInTheDocument()
   })
@@ -184,7 +192,8 @@ describe('FixesScreen', () => {
     const u = userEvent.setup()
     vi.mocked(startClean).mockResolvedValue({ job_id: 'j2' })
     setup()
-    const auto = within(screen.getByRole('region', { name: 'Automatic merges' }))
+    await u.click(summary('Automatic merges'))
+    const auto = within(region('Automatic merges'))
     expect(screen.queryByRole('heading', { name: 'Case merges' })).not.toBeInTheDocument()
     await u.click(auto.getByRole('button', { name: 'Undo merge of WEST into West' }))
     expect(auto.getByRole('button', { name: 'Redo merge of WEST into West' })).toBeInTheDocument()
@@ -200,7 +209,8 @@ describe('FixesScreen', () => {
     const u = userEvent.setup()
     vi.mocked(startClean).mockResolvedValue({ job_id: 'j3' })
     setup()
-    const auto = within(screen.getByRole('region', { name: 'Automatic merges' }))
+    await u.click(summary('Automatic merges'))
+    const auto = within(region('Automatic merges'))
     await u.click(auto.getByRole('button', { name: 'Undo merge of WEST into West' }))
     await u.click(auto.getByRole('button', { name: 'Undo merge of west into West' }))
     await u.click(screen.getByRole('button', { name: 'Start cleaning' }))
@@ -339,5 +349,162 @@ describe('FixesScreen', () => {
     expect(screen.getByRole('button', { name: 'Start cleaning' })).toBeDisabled()
     expect(screen.getByText('A job is still running. Wait for it to finish.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Approve all safe fixes' })).toBeEnabled()
+  })
+
+  describe('compact rows', () => {
+    it('keeps the Destructive warning on a compact row', () => {
+      seedProfile = {
+        ...profile,
+        proposals: [prop({ id: 'z', title: 'Drop empty rows', mode: 'auto', is_destructive: true })],
+      }
+      setup()
+      const row = within(card('Drop empty rows'))
+      expect(row.getByRole('button', { name: 'Show details' })).toBeInTheDocument()
+      expect(row.getByText('Destructive')).toBeInTheDocument()
+      expect(screen.getByText('No fixes need your decision. All of them are already approved.')).toBeInTheDocument()
+      expect(screen.queryByText(/safe and already/)).not.toBeInTheDocument()
+    })
+
+    it('shows an approved automatic fix as a compact row after the full cards', () => {
+      setup()
+      const row = within(card('Auto fix'))
+      expect(row.getByTestId('status')).toHaveTextContent('Approved')
+      expect(row.getByText('3 rows affected')).toBeInTheDocument()
+      expect(row.getByRole('button', { name: 'Show details' })).toHaveAttribute('aria-expanded', 'false')
+      expect(row.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
+      expect(row.queryByRole('table')).not.toBeInTheDocument()
+      expect(
+        within(region('Column c'))
+          .getAllByRole('heading', { level: 3 })
+          .map((h) => h.textContent),
+      ).toEqual(['Dates', 'Dedupe', 'Outliers', 'Trim', 'Auto fix'])
+    })
+
+    it('keeps a fix needing a decision as a full card', () => {
+      setup()
+      const c = within(card('Dedupe'))
+      expect(c.getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+      expect(c.getByRole('table')).toBeInTheDocument()
+      expect(c.queryByRole('button', { name: /details/ })).not.toBeInTheDocument()
+    })
+
+    it('opens to the full card, stays open and in place when rejected, and closes again', async () => {
+      const u = userEvent.setup()
+      setup()
+      await openRow(u, 'Auto fix')
+      const row = within(card('Auto fix'))
+      const hide = row.getByRole('button', { name: 'Hide details' })
+      expect(hide).toHaveAttribute('aria-expanded', 'true')
+      expect(hide).toHaveFocus()
+      await u.click(row.getByRole('button', { name: 'Reject' }))
+      expect(status('Auto fix')).toBe('Rejected')
+      expect(row.getByRole('table')).toBeInTheDocument()
+      expect(within(region('Column c')).getAllByRole('heading', { level: 3 }).at(-1)).toHaveTextContent('Auto fix')
+      await u.click(hide)
+      expect(row.queryByRole('table')).not.toBeInTheDocument()
+    })
+
+    it('does not turn a card compact once the user approves it', async () => {
+      const u = userEvent.setup()
+      setup()
+      await u.click(within(card('Dedupe')).getByRole('button', { name: 'Approve' }))
+      expect(within(card('Dedupe')).getByRole('button', { name: 'Reject' })).toBeInTheDocument()
+      expect(within(card('Dedupe')).queryByRole('button', { name: /details/ })).not.toBeInTheDocument()
+    })
+
+    it('sends the same decisions whether rows are open or not', async () => {
+      const u = userEvent.setup()
+      vi.mocked(startClean).mockResolvedValue({ job_id: 'j5' })
+      setup()
+      await openRow(u, 'Auto fix')
+      await u.click(screen.getByRole('button', { name: 'Start cleaning' }))
+      expect(startClean).toHaveBeenCalledWith('d1', { approved: ['a', 'h'], rejected: [], edited: [] })
+    })
+  })
+
+  describe('collapsible sections', () => {
+    const extra = [
+      prop({ id: 'z1', title: 'Done one', mode: 'auto', column: 'done' }),
+      prop({ id: 'z2', title: 'Done two', mode: 'auto', column: 'done' }),
+      prop({ id: 't', title: 'Headers', mode: 'auto', column: null }),
+    ]
+    let original: number
+    beforeEach(() => {
+      original = proposals.length
+      proposals.push(...extra)
+    })
+    afterEach(() => {
+      proposals.length = original
+    })
+
+    it('opens the sections that need a decision and closes the approved ones', () => {
+      setup()
+      for (const name of ['Column c', 'Column region', 'Column amb', 'Column customer_name'])
+        expect(details(name).open).toBe(true)
+      for (const name of ['Automatic merges', 'Whole table', 'Column done'])
+        expect(details(name).open).toBe(false)
+      expect(within(region('Column amb')).getByText(/could be read two ways/)).toBeInTheDocument()
+    })
+
+    it('puts sections needing a decision first, keeping their order', () => {
+      setup()
+      expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+        'Column c',
+        'Column region',
+        'Column amb',
+        'Column customer_name',
+        'Automatic merges',
+        'Whole table',
+        'Column done',
+      ])
+    })
+
+    it('summarises each section and the whole screen', async () => {
+      const u = userEvent.setup()
+      setup()
+      expect(summary('Column c')).toHaveTextContent('5 fixes')
+      expect(summary('Column c')).toHaveTextContent('1 approved')
+      expect(summary('Column c')).toHaveTextContent('4 need your decision')
+      expect(summary('Column amb')).toHaveTextContent('1 needs your decision')
+      expect(summary('Column done')).toHaveTextContent('2 fixes')
+      expect(summary('Column done')).toHaveTextContent('2 approved')
+      expect(summary('Column done')).not.toHaveTextContent('decision')
+      expect(
+        screen.getByText('8 fixes need your decision. The rest are already approved.'),
+      ).toBeInTheDocument()
+      await u.click(screen.getByRole('button', { name: 'Approve all safe fixes' }))
+      expect(summary('Column c')).toHaveTextContent('2 need your decision')
+      expect(
+        screen.getByText('6 fixes need your decision. The rest need nothing more from you.'),
+      ).toBeInTheDocument()
+    })
+
+    it('opening and closing stays with the user when statuses change', async () => {
+      const u = userEvent.setup()
+      setup()
+      await u.click(summary('Column done'))
+      expect(details('Column done').open).toBe(true)
+      await openRow(u, 'Done one')
+    await u.click(within(card('Done one')).getByRole('button', { name: 'Reject' }))
+      expect(details('Column done').open).toBe(true)
+      await u.click(screen.getByRole('button', { name: 'Approve all safe fixes' }))
+      expect(details('Column done').open).toBe(true)
+      expect(details('Column customer_name').open).toBe(true)
+      await u.click(within(card('Ambiguous dates')).getByRole('button', { name: 'Month first' }))
+      expect(details('Column amb').open).toBe(true)
+      expect(screen.getAllByRole('heading', { level: 2 })[2]).toHaveTextContent('Column amb')
+    })
+
+    it('still sends the decisions inside closed sections', async () => {
+      const u = userEvent.setup()
+      vi.mocked(startClean).mockResolvedValue({ job_id: 'j4' })
+      setup()
+      await u.click(screen.getByRole('button', { name: 'Start cleaning' }))
+      expect(startClean).toHaveBeenCalledWith('d1', {
+        approved: ['a', 'h', 'z1', 'z2', 't'],
+        rejected: [],
+        edited: [],
+      })
+    })
   })
 })

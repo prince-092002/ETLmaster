@@ -126,8 +126,8 @@
     --accent: #14224A;
     --accent-foreground: #A9C1FF;
     --destructive: #F87171;
-    --border: #1A2233;
-    --input: #243049;
+    --border: #2A3550;
+    --input: #5B6780;
     --ring: #2F6BFF;
     --brand: #0A1020;
     --brand-foreground: #E6EAF2;
@@ -159,7 +159,11 @@
 @layer base {
   html { color-scheme: dark; }
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+    }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
     }
   body {
     @apply bg-background text-foreground antialiased;
