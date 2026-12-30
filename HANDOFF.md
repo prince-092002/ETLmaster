@@ -13,7 +13,7 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 - **Waiting for:** the owner's approval of the privacy page wording and the owner's word to commit and open a PR.
 
 ## Last milestone summary (M7.6 Should-fix list, round 1, 2026-12-29; uncommitted)
-- A file with column names but no data rows stops at ingest with a clear message (422 unreadable_file). The Profile screen shows file-reading warnings. CI runs frontend lint and `build:browser`. Added meta description, Open Graph tags, robots.txt, a static 404 page (no share image yet) and a static privacy page linked from the landing privacy band.
+- A file with column names but no data rows stops at ingest with a clear message (422 unreadable_file). The Profile screen shows file-reading warnings. CI runs frontend lint and `build:browser`. Added meta description, Open Graph tags, robots.txt, a static 404 page, a share image (`frontend/public/og.png`, 1200 x 630) and a static privacy page linked from the landing privacy band.
 - Browser mode has a Cancel button during profiling and cleaning; it discards the file, profile, decisions and results.
 - Pyodide core files are served from the site at `/pyodide/<version>/` (copied at build by `frontend/scripts/copy-pyodide.mjs`, not committed). CSP script-src no longer lists jsDelivr. The deploy grows by 13.5 MB.
 - Size cap built and judge-reviewed (one escalation, fixed): the CSV and Excel row loops in engine/ingest.py check it; pipeline inspect/profile/clean take `max_cells`; the backend passes `settings.max_cells`, the browser adapter its byte limit; it is part of the read-once cache key; CONTRACT section 7, 8.12 and the upload-limit paragraph are updated.
@@ -94,7 +94,7 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 ## Next steps
 1. Owner: approve the privacy page wording; commit and open a PR on the owner's word.
 2. Owner: approve the CONTRACT section 10 and 8.12 wording updates still open.
-3. Follow-ups: self-host the three PyPI wheels; share image. Then the release tag.
+3. Follow-ups: self-host the three PyPI wheels. Then the release tag.
 4. Owner only: rename the GitHub repo, register mendsheet.com, EU/UK trademark check, update the BA docs and the CLAUDE.md title, decide whether to retire etlmaster.vercel.app.
 
 ## How to run
