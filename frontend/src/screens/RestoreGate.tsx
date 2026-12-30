@@ -11,7 +11,7 @@ import { PAGE_SIZE } from './ResultsScreen'
 
 /**
  * After a reload or a reopened link only the ids are known. This fetches the profile (Profile or
- * Suggested fixes screen) or the results (Results or Downloads) before the screen shows.
+ * Suggested fixes screen) or the results (Your clean file) before the screen shows.
  */
 export function RestoreGate({ children }: { children: ReactNode }) {
   const { state, dispatch } = useAppState()
@@ -19,7 +19,7 @@ export function RestoreGate({ children }: { children: ReactNode }) {
   const kind =
     !datasetId ? null
     : (step === 2 || (step === 1 && !jobId)) && !profile ? 'profile'
-    : step >= 4 && !results ? 'results'
+    : step === 4 && !results ? 'results'
     : null
   const [failure, setFailure] = useState<{ kind: string; expired: boolean; message: string } | null>(null)
 
@@ -69,7 +69,7 @@ function FailureCard({ message, onAction }: { message: string; onAction: () => v
         <p ref={msg} tabIndex={-1} role="alert" className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger outline-none">
           {message}
         </p>
-        <Button onClick={onAction}>Upload another file</Button>
+        <Button onClick={onAction}>Choose another file</Button>
       </CardContent>
     </Card>
   )

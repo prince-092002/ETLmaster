@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Clock, Loader2 } from 'lucide-react'
 import { getResults } from '@/api/client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { useAppState } from '@/state/AppState'
 import { PAGE_SIZE } from './ResultsScreen'
@@ -58,12 +56,13 @@ export function ProcessingScreen() {
 
   if (!jobId || !datasetId) {
     return (
-      <Card>
-        <CardContent className="space-y-4 pt-6">
-          <p>There is no cleaning job to show yet. Choose your fixes first.</p>
-          <Button onClick={() => dispatch({ type: 'goto', step: 2 })}>Back to suggested fixes</Button>
-        </CardContent>
-      </Card>
+      <div className="max-w-xl space-y-4">
+        <h1 className="text-3xl font-semibold">Nothing to clean yet</h1>
+        <p>There is no cleaning job to show yet. Choose your fixes first.</p>
+        <Button className="min-h-11 w-full sm:w-auto" onClick={() => dispatch({ type: 'goto', step: 2 })}>
+          Back to suggested fixes
+        </Button>
+      </div>
     )
   }
 
@@ -71,70 +70,48 @@ export function ProcessingScreen() {
 
   if (failure) {
     return (
-      <Card className="mx-auto max-w-xl">
-        <CardHeader>
-          <CardTitle>
-            <h1 className="text-xl font-semibold">Cleaning did not finish</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <FocusedAlert className="rounded-lg border border-danger/30 bg-danger-soft p-3 text-danger">
-            {failure.message}
-          </FocusedAlert>
-          <div className="flex flex-wrap gap-3">
-            <Button onClick={() => dispatch({ type: 'goto', step: 2 })}>Back to suggested fixes</Button>
-            <Button variant="outline" onClick={() => dispatch({ type: 'reset' })}>
-              Try another file
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="max-w-xl space-y-4">
+        <h1 className="text-3xl font-semibold">Cleaning did not finish</h1>
+        <FocusedAlert className="rounded-md border border-danger bg-danger-soft p-3 text-danger">
+          {failure.message}
+        </FocusedAlert>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <Button className="min-h-11" onClick={() => dispatch({ type: 'goto', step: 2 })}>
+            Back to suggested fixes
+          </Button>
+          <Button variant="outline" className="min-h-11" onClick={() => dispatch({ type: 'reset' })}>
+            Try another file
+          </Button>
+        </div>
+      </div>
     )
   }
 
   return (
-    <Card className="mx-auto max-w-xl">
-      <CardHeader>
-        <CardTitle>
-          <h1 className="text-xl font-semibold">Cleaning your file</h1>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <div className="max-w-xl space-y-4">
+      <h1 className="text-3xl font-semibold">Cleaning your file</h1>
+      <p className="text-sm text-muted-foreground">
+        {import.meta.env.VITE_ENGINE === 'browser'
+          ? 'Your file is cleaned in this browser tab. Your original file is never modified.'
+          : 'Your file is cleaned on the server. Your original file is never modified.'}
+      </p>
+      <div className="space-y-3 rounded-md border border-border bg-card p-5">
         {queued ? (
-          <div className="flex items-center gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-neutral">
-              <Clock className="size-6" aria-hidden="true" />
-            </span>
-            <p className="text-sm text-muted-foreground">Waiting to start. Your file is in line.</p>
-          </div>
+          <p>Waiting to start. Your file is in line.</p>
         ) : (
           <>
-            <div className="flex items-center gap-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-primary-text">
-                <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-2xl font-semibold tabular-nums">{Math.round(pct)}%</p>
-                <Progress
-                  value={pct}
-                  aria-label="Cleaning progress"
-                  className="[&_[data-slot=progress-track]]:h-2"
-                />
-              </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="min-w-0 break-words">{step}</p>
+              <p className="font-mono">{Math.round(pct)}%</p>
             </div>
-            <p className="text-sm text-muted-foreground">{step}</p>
+            <Progress value={pct} aria-label="Cleaning progress" />
           </>
         )}
         <p aria-live="polite" className="sr-only">
           {queued ? 'Waiting to start' : step}
         </p>
         {slow && <p className="text-sm text-muted-foreground">Large files can take a few minutes.</p>}
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-          {import.meta.env.VITE_ENGINE === 'browser'
-            ? 'Your file is cleaned in this browser tab. The original upload is never modified.'
-            : 'Your file is cleaned on the server. The original upload is never modified.'}
-        </p>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

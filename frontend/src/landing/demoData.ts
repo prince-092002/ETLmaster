@@ -1,57 +1,36 @@
-export const COLUMNS = ['order_id', 'customer', 'region', 'order_date', 'amount', 'paid'] as const
+import { ruleName } from '@/lib/ruleNames'
 
-export type IssueId = 'ws' | 'null' | 'date' | 'num' | 'case' | 'bool' | 'dup'
-
-/** Fix order of the animation; also the order of the issues panel. */
-export const ISSUES: { id: IssueId; label: string }[] = [
-  { id: 'ws', label: 'Extra whitespace' },
-  { id: 'null', label: 'Missing-value tokens' },
-  { id: 'date', label: 'Mixed date formats' },
-  { id: 'num', label: 'Inconsistent numbers' },
-  { id: 'case', label: 'Category casing' },
-  { id: 'bool', label: 'Inconsistent booleans' },
-  { id: 'dup', label: 'Duplicate rows' },
-]
+export const SHEET_COLUMNS = ['order_id', 'customer_name', 'order_date', 'amount_usd', 'paid']
 
 export interface Cell {
-  messy: string
-  clean: string
-  issue?: IssueId
-}
-export interface Row {
-  cells: Cell[]
-  duplicate?: boolean
+  value: string
+  /** Set only on a mended cell: what the file said before. */
+  old?: string
 }
 
-const c = (messy: string, issue: IssueId, clean: string): Cell => ({ messy, clean, issue })
-const p = (v: string): Cell => ({ messy: v, clean: v })
+const c = (value: string, old?: string): Cell => ({ value, old })
 
-const last: Cell[] = [
-  p('1007'), p('Stark Supply'), p('West'),
-  c('18 Mar 2025', 'date', '2025-03-18'), c('2300.5', 'num', '2300.50'), c('N', 'bool', 'false'),
+export const SHEET_ROWS: Cell[][] = [
+  [c('ORD-00001'), c("Müller O'Brien"), c('2024-01-13'), c('1239.56'), c('true', 'Y')],
+  [c('ORD-00002'), c('Ava Smith', 'ava smith'), c('2024-01-14', '14/01/2024'), c('1587.10', '$1,587.10'), c('true')],
+  [c('ORD-00003'), c('Lucas Tanaka', 'LUCAS TANAKA'), c('2024-01-14'), c('1219.54', '$1,219.54'), c('false', 'no')],
+  [c('ORD-00004'), c('Sofía Schröder'), c('2024-01-16'), c('(empty)', 'N/A'), c('true')],
+  [c('ORD-00005'), c('Anna Novak'), c('2024-01-17'), c('842.00'), c('false')],
 ]
 
-export const ROWS: Row[] = [
-  { cells: [p('1001'), c('  Acme Corp ', 'ws', 'Acme Corp'), c('west', 'case', 'West'), c('03/14/2025', 'date', '2025-03-14'), c('$1,200.00', 'num', '1200.00'), c('Y', 'bool', 'true')] },
-  { cells: [p('1002'), p('Northwind Traders'), c('WEST', 'case', 'West'), p('2025-03-15'), c('1200', 'num', '1200.00'), c('yes', 'bool', 'true')] },
-  { cells: [p('1003'), c('Globex Ltd ', 'ws', 'Globex Ltd'), p('East'), c('15 Mar 2025', 'date', '2025-03-15'), c('USD 980.5', 'num', '980.50'), c('TRUE', 'bool', 'true')] },
-  { cells: [p('1004'), c('N/A', 'null', ''), c('north', 'case', 'North'), p('2025-03-16'), c('450', 'num', '450.00'), c('0', 'bool', 'false')] },
-  { cells: [p('1005'), p('Initech'), c('-', 'null', ''), c('03/17/2025', 'date', '2025-03-17'), c('$75.25', 'num', '75.25'), c('no', 'bool', 'false')] },
-  { cells: [p('1006'), p('Umbrella Co'), p('South'), p('2025-03-18'), c('', 'null', ''), p('true')] },
-  { cells: last },
-  { cells: last, duplicate: true },
-]
+/** Counted from the rows, so the label cannot drift from the table. */
+export const MENDED = SHEET_ROWS.flat().filter((x) => x.old !== undefined).length
 
-/** Counts come from the data itself so they cannot drift from the table. */
-export const COUNTS: Record<IssueId, number> = Object.fromEntries(
-  ISSUES.map(({ id }) => [
-    id,
-    id === 'dup'
-      ? ROWS.filter((r) => r.duplicate).length
-      : ROWS.flatMap((r) => (r.duplicate ? [] : r.cells)).filter((x) => x.issue === id).length,
-  ]),
-) as Record<IssueId, number>
-
-export const TOTAL_ISSUES = Object.values(COUNTS).reduce((a, b) => a + b, 0)
-export const SCORE_BEFORE = 62
-export const SCORE_AFTER = 98
+/** "Who decides" follows each rule's default_mode in engine/rules/ and CONTRACT 2.2. */
+export const FIXES = [
+  ['normalize_headers', '" Customer Name "', 'customer_name', 'Applied for you'],
+  ['drop_empty_rows_and_columns', 'a blank row', 'removed', 'Applied for you; you can reject it'],
+  ['trim_and_normalize_text', '"  North "', 'North', 'Applied for you; recapitalising names asks you'],
+  ['standardize_null_tokens', 'N/A', '(empty)', 'Applied for you'],
+  ['coerce_numeric', '$1,587.10', '1587.10', 'Applied when certain, otherwise asks you'],
+  ['parse_dates', '14/01/2024', '2024-01-14', 'Applied when certain; asks you if the day and month order is unclear or some values are not dates'],
+  ['standardize_booleans', 'Y', 'true', 'Applied for you'],
+  ['remove_exact_duplicate_rows', 'the same row twice', 'one copy kept', 'Applied for you; you can reject it'],
+  ['standardize_categories', 'Nrth, North', 'North', 'Asks you; clear capital, accent or space differences are applied for you'],
+  ['flag_outliers', '98000.00', 'flagged, not changed', 'Adds a flag column; changes nothing'],
+].map(([id, before, after, who]) => ({ id, name: ruleName(id), before, after, who }))

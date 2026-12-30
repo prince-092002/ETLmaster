@@ -165,8 +165,8 @@ describe('ProcessingScreen', () => {
     vi.mocked(getJob).mockResolvedValue(job({ status: 'failed', error: { code: 'expired', message: 'raw' } }))
     setup()
     await tick()
-    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please upload the file again.')
-    act(() => screen.getByRole('button', { name: 'Upload another file' }).click())
+    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please choose the file again.')
+    act(() => screen.getByRole('button', { name: 'Choose another file' }).click())
     expect(screen.getByTestId('probe').textContent).toBe('0|none')
   })
 
@@ -174,7 +174,7 @@ describe('ProcessingScreen', () => {
     vi.mocked(getJob).mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }))
     setup()
     await tick()
-    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please upload the file again.')
+    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please choose the file again.')
   })
 
   it('shows the expired message when the results are a 404', async () => {

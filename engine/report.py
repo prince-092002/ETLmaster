@@ -12,33 +12,52 @@ from engine.rules.registry import RULES_BY_ID
 SAMPLE_CHANGES = 50
 
 _CSS = """
-:root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--bg:#f8fafc;--accent:#2563eb;--good:#15803d;--bad:#b91c1c}
+:root{--ink:#15211C;--muted:#44524B;--line:#D9E0DC;--bg:#F4F6F5;--green:#0B7A4B;--good:#075A37;--soft:#E3F3EA;--bad:#8F1D17;
+--sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
 main{max-width:1000px;margin:0 auto;padding:32px 20px 64px}
 h1{font-size:26px;margin:0 0 4px}
 h2{font-size:18px;margin:36px 0 12px}
-p.meta{color:var(--muted);margin:0 0 24px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+p.meta{color:var(--muted);margin:0 0 24px;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:16px}
 .card .label{color:var(--muted);font-size:13px}
-.card .value{font-size:28px;font-weight:650;margin-top:2px}
+.card .value{font-size:28px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
 .card .sub{color:var(--muted);font-size:13px}
-.table-wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
-table{border-collapse:collapse;width:100%;font-size:14px}
+.table-wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
-th{background:#f1f5f9;font-weight:600;white-space:nowrap}
+th{font-weight:600;white-space:nowrap;color:var(--muted)}
 tr:last-child td{border-bottom:0}
-td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.num,th.num{text-align:right}
+td.num{font-family:var(--mono);font-size:13px}
 .up{color:var(--good);font-weight:600}.down{color:var(--bad);font-weight:600}.same{color:var(--muted)}
-.bar{height:8px;background:var(--line);border-radius:4px;min-width:90px}
-.bar span{display:block;height:8px;background:var(--accent);border-radius:4px}
-.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:#e0e7ff;color:#3730a3}
-.tag.approved{background:#dcfce7;color:#166534}
-code{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:#f1f5f9;padding:1px 5px;border-radius:4px;word-break:break-word}
+.bar{height:8px;background:var(--line);border-radius:6px;min-width:90px}
+.bar span{display:block;height:8px;background:var(--green);border-radius:6px}
+.tag{display:inline-block;padding:0 8px;border:1px solid var(--line);border-radius:6px;font-size:12px;background:var(--bg);white-space:nowrap}
+.tag.approved,.tag.added{background:var(--soft);color:var(--good)}
+.tag.removed{color:var(--bad)}
+code{font-family:var(--mono);font-size:13px;background:var(--bg);padding:1px 5px;border-radius:6px;overflow-wrap:break-word}
+td code{display:inline-block;max-width:32ch}
+/* the sample-of-changes table is the only one with code in a sixth column: the new value */
+td:nth-child(6) code{background:var(--soft);color:var(--good)}
 .empty{color:var(--muted);font-style:italic}
-ul.warn{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:12px 12px 12px 32px}
-footer{margin-top:40px;color:var(--muted);font-size:13px}
+ul.warn{background:#fff;border:1px solid var(--line);border-radius:6px;padding:12px 12px 12px 32px;overflow-wrap:anywhere}
+footer{margin-top:40px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+@media print{
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{background:#fff;font-size:12px}
+main{max-width:none;padding:0}
+.table-wrap{overflow:visible}
+table{font-size:11px}
+th,td{padding:5px 6px}
+th{white-space:normal}
+code,td.num{font-size:10px}
+td code{max-width:22ch}
+tr,.card{break-inside:avoid}
+h2{break-after:avoid}
+}
 """
 
 
@@ -146,7 +165,7 @@ def render(
         a = c.after.score if c.after else None
         note = "removed" if c.after is None else "added" if c.before is None else ""
         col_rows.append([
-            f"<code>{escape(c.name)}</code>" + (f' <span class="tag">{note}</span>' if note else ""),
+            f"<code>{escape(c.name)}</code>" + (f' <span class="tag {note}">{note}</span>' if note else ""),
             "-" if b is None else str(b), "-" if a is None else str(a), _delta(b, a),
         ])
     col_table = _table([("Column", False), ("Before", True), ("After", True), ("Change", True)], col_rows)

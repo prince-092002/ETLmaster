@@ -14,7 +14,7 @@ const setup = () =>
 describe('ExpiredCard', () => {
   it('says the result expired on the server', () => {
     setup()
-    expect(screen.getByRole('alert')).toHaveTextContent('This result has expired. Please upload the file again.')
+    expect(screen.getByRole('alert')).toHaveTextContent('This result has expired. Please choose the file again.')
   })
 
   it('says the result is gone from this tab in browser mode', () => {

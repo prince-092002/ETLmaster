@@ -20,7 +20,7 @@ describe('app reducer', () => {
 
   it('clamps step navigation', () => {
     expect(reducer(initialState, { type: 'goto', step: -3 }).step).toBe(0)
-    expect(reducer(initialState, { type: 'goto', step: 99 }).step).toBe(5)
+    expect(reducer(initialState, { type: 'goto', step: 99 }).step).toBe(4)
   })
 
   it('job_started sets jobRunning and job_finished clears it', () => {
@@ -44,7 +44,11 @@ describe('app reducer', () => {
     expect(initFromUrl('?d=d1&j=j1&s=results')).toMatchObject({ step: 4, jobRunning: false })
   })
 
-  it('falls back to Suggested fixes when Processing has no job id', () => {
+  it('opens an old Downloads link on the results step', () => {
+    expect(initFromUrl('?d=d1&j=j1&s=downloads')).toMatchObject({ step: 4, datasetId: 'd1', jobRunning: false })
+  })
+
+  it('falls back to Suggested fixes when Cleaning has no job id', () => {
     expect(initFromUrl('?d=d1&s=processing').step).toBe(2)
   })
 
@@ -69,7 +73,7 @@ describe('browser Back and Forward', () => {
     expect(pop(kept, '')).toEqual({ ...kept, step: 0 })
   })
 
-  it('does not open Processing without a running job', () => {
+  it('does not open Cleaning without a running job', () => {
     expect(pop(kept, '?d=d1&j=j1&s=processing').step).toBe(2)
   })
 
@@ -82,7 +86,7 @@ describe('browser Back and Forward', () => {
     expect(pop(kept, '?d=d2&s=fixes')).toEqual(initFromUrl('?d=d2&s=fixes'))
   })
 
-  it('pushes on a step change, except when leaving Processing', () => {
+  it('pushes on a step change, except when leaving Cleaning', () => {
     expect(historyMode(1, 2)).toBe('push')
     expect(historyMode(2, 2)).toBe('replace')
     expect(historyMode(3, 4)).toBe('replace')

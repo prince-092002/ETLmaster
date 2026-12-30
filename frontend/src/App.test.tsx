@@ -74,31 +74,41 @@ describe('resume from the URL', () => {
     expect(getJob).not.toHaveBeenCalled()
   })
 
-  it('loads finished results for the Results screen', async () => {
+  it('loads finished results for the Your clean file screen', async () => {
     window.history.replaceState(null, '', '/?d=d1&j=j1&s=results')
     vi.mocked(getResults).mockRejectedValue(notFound())
     render(<App />)
     await wait(0)
     expect(getResults).toHaveBeenCalledWith('d1', { limit: 50 })
     expect(getJob).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please upload the file again.')
+    expect(screen.getByRole('alert').textContent).toBe('This result has expired. Please choose the file again.')
   })
 
-  it('shows the expired message for an unknown profile and clears the URL on Upload another file', async () => {
+  it('opens an old Downloads link on the results step and corrects the URL', async () => {
+    window.history.replaceState(null, '', '/?d=d1&j=j1&s=downloads')
+    vi.mocked(getResults).mockReturnValue(new Promise(() => {}))
+    render(<App />)
+    await wait(0)
+    expect(getResults).toHaveBeenCalledWith('d1', { limit: 50 })
+    expect(screen.getByText('Step 5 of 5: Your clean file')).toBeTruthy()
+    expect(window.location.search).toBe('?d=d1&j=j1&s=results')
+  })
+
+  it('shows the expired message for an unknown profile and clears the URL on Choose another file', async () => {
     window.history.replaceState(null, '', '/?d=gone&s=fixes')
     vi.mocked(getProfile).mockRejectedValue(notFound())
     render(<App />)
     await wait(0)
     expect(screen.getByRole('alert').textContent).toMatch(/has expired/)
-    act(() => screen.getByRole('button', { name: 'Upload another file' }).click())
-    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    act(() => screen.getByRole('button', { name: 'Choose another file' }).click())
+    expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     expect(window.location.search).toBe('')
   })
 
   it('starts on Upload when the URL has no ids or has junk', () => {
     window.history.replaceState(null, '', '/?d=../x&s=results#start')
     render(<App />)
-    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
   })
 
   it('focuses the expired message after a failed restore', async () => {
@@ -117,13 +127,13 @@ describe('resume from the URL', () => {
       sheets: [{ name: null, detected_header_row: 0, preview: [['a', 'b']] }],
     } as unknown as UploadResponse)
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Mendsheet' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Fix messy spreadsheets.' })).toBeTruthy()
     act(() => screen.getAllByRole('button', { name: 'Clean your file' })[0].click())
     expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
     await wait(0)
     expect(uploadDataset).toHaveBeenCalledTimes(1)
-    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     expect(screen.getByText('File read successfully')).toBeTruthy()
     vi.unstubAllGlobals()
   })
@@ -145,12 +155,12 @@ describe('resume from the URL', () => {
     act(() => screen.getAllByRole('button', { name: 'Clean your file' })[0].click())
     act(() => screen.getByRole('button', { name: 'Sales orders (CSV)' }).click())
     await wait(0)
-    act(() => screen.getByRole('button', { name: 'Continue' }).click())
+    act(() => screen.getByRole('button', { name: 'Check this file' }).click())
     await wait(2000)
     await wait(2000)
     act(() => screen.getByRole('button', { name: 'Back' }).click())
     await wait(0)
-    expect(screen.getByRole('heading', { name: 'Upload your file' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Choose your file' })).toBeTruthy()
     expect(uploadDataset).toHaveBeenCalledTimes(1)
     vi.unstubAllGlobals()
   })
@@ -162,7 +172,7 @@ describe('browser Back and Forward', () => {
     act(() => window.history.go(delta))
     await wait(50)
   }
-  const heading = (name: string) => screen.queryByRole('heading', { name })
+  const heading = (name: string | RegExp) => screen.queryByRole('heading', { name })
 
   it('moves between screens, and Forward re-enters the app from the landing page', async () => {
     window.history.replaceState(null, '', '/')
@@ -175,21 +185,21 @@ describe('browser Back and Forward', () => {
     render(<App />)
     await wait(0)
     const push = vi.spyOn(window.history, 'pushState')
-    click('Continue to suggested fixes')
+    click('Review suggested fixes')
     expect(push).toHaveBeenCalledTimes(1)
 
     await go(-1)
-    expect(heading('Data quality')).toBeTruthy()
+    expect(heading(/quality score/)).toBeTruthy()
     await go(1)
     expect(window.location.search).toBe('?d=d1&s=fixes')
-    expect(heading('Data quality')).toBeNull()
+    expect(heading(/quality score/)).toBeNull()
     expect(push).toHaveBeenCalledTimes(1)
     expect(getProfile).toHaveBeenCalledTimes(1) // in-memory state kept
 
     await go(-3)
-    expect(screen.getByRole('heading', { level: 1, name: 'Mendsheet' })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1, name: 'Fix messy spreadsheets.' })).toBeTruthy()
     await go(1)
-    expect(heading('Upload your file')).toBeTruthy()
+    expect(heading('Choose your file')).toBeTruthy()
     push.mockRestore()
   })
 

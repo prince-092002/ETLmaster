@@ -117,7 +117,7 @@ describe('UploadScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('File is empty.')
   })
 
-  it('sheet switch resets header row, and Continue sends the choice', async () => {
+  it('sheet switch resets header row, and Check this file sends the choice', async () => {
     vi.mocked(uploadDataset).mockResolvedValue(xlsx)
     vi.mocked(startProfile).mockResolvedValue({ job_id: 'j1' })
     const user = setup()
@@ -130,7 +130,7 @@ describe('UploadScreen', () => {
     await user.click(await screen.findByRole('option', { name: 'B' }))
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Row 3' })).toBeChecked())
 
-    await user.click(screen.getByRole('button', { name: 'Continue' }))
+    await user.click(screen.getByRole('button', { name: 'Check this file' }))
     await waitFor(() => expect(startProfile).toHaveBeenCalledWith('d1', { sheet: 'B', header_row: 2 }))
   })
 
@@ -142,11 +142,11 @@ describe('UploadScreen', () => {
     })
     const user = setup()
     await user.upload(input(), new File(['x'], 'a.csv'))
-    expect(screen.getByText('Uploading and reading your file…')).toBeInTheDocument()
+    expect(screen.getByText('Reading your file…')).toBeInTheDocument()
     act(() => onLoading(true))
     expect(screen.getByText('Loading the cleaning engine. The first time takes a few seconds…')).toBeInTheDocument()
     act(() => onLoading(false))
-    expect(screen.getByText('Uploading and reading your file…')).toBeInTheDocument()
+    expect(screen.getByText('Reading your file…')).toBeInTheDocument()
   })
 
   it('sample button uploads the fetched file', async () => {
@@ -158,7 +158,7 @@ describe('UploadScreen', () => {
       sheets: [{ name: null, row_count_estimate: 3, detected_header_row: 0, preview: rows(3) }],
     })
     const user = setup()
-    await user.click(screen.getByRole('button', { name: 'Sales orders (CSV)' }))
+    await user.click(screen.getByRole('button', { name: 'Try this sample: Sales orders (CSV)' }))
     await waitFor(() => expect(uploadDataset).toHaveBeenCalledTimes(1))
     expect((vi.mocked(uploadDataset).mock.calls[0][0] as File).name).toBe('sales_orders_messy.csv')
     expect(screen.queryByRole('combobox', { name: 'Sheet' })).not.toBeInTheDocument()
@@ -195,7 +195,7 @@ describe('UploadScreen', () => {
     vi.mocked(startProfile).mockRejectedValue(new ApiError(429, 'too_many_jobs', 'The daily limit is reached. Try again tomorrow.'))
     const user = setup()
     await user.upload(input(), new File(['x'], 'book.xlsx'))
-    await user.click(await screen.findByRole('button', { name: 'Continue' }))
+    await user.click(await screen.findByRole('button', { name: 'Check this file' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The daily limit is reached. Try again tomorrow.')
   })
 })
