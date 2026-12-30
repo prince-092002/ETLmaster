@@ -206,6 +206,7 @@ def run_profile_job(ctx: Context, job_id: str, dataset: Dataset, retryable: bool
                 progress=_progress(ctx, job_id, cancel),
                 display_name=dataset.filename,
                 cache_dir=cache,      # read-once cache for the clean job (same cache key, so a copy is as good)
+                max_cells=ctx.settings.max_cells,
             )
             with _storage_errors():
                 ctx.storage.upload_dir(cache, cache_prefix(dataset.id), skip=known)
@@ -230,6 +231,7 @@ def run_clean_job(ctx: Context, job_id: str, dataset: Dataset, plan: ApprovedPla
                     progress=_progress(ctx, job_id, cancel),
                     display_name=dataset.filename,
                     cache_dir=cache,
+                    max_cells=ctx.settings.max_cells,
                 )
                 if cancel.is_set():                  # timed out while finishing: publish nothing
                     raise JobCancelled()

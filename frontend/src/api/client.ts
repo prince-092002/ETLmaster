@@ -95,6 +95,11 @@ export function getJob(jobId: string): Promise<JobStatus> {
   return request<JobStatus>(`/jobs/${enc(jobId)}`)
 }
 
+/** Browser mode only: the server has no cancel route. */
+export function cancel(): void {
+  if (inBrowser()) browser.cancel()
+}
+
 export function getProfile(datasetId: string): Promise<ProfileResponse> {
   if (inBrowser()) return browser.getProfile(datasetId)
   return request<ProfileResponse>(`/datasets/${enc(datasetId)}/profile`)

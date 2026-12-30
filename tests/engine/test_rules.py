@@ -268,6 +268,17 @@ def test_booleans_not_triggered_when_other_values_present():
     assert triggers("standardize_booleans", {"b": values}) == []
 
 
+@pytest.mark.parametrize("values, mode", [
+    (["0", "1"], "suggest"),                  # often a count (errors), so ask first
+    (["0", "1", " 1 ", "N/A"], "suggest"),
+    (["yes", "no"], "auto"),
+    (["yes", "no", "1", "0"], "auto"),        # words show it really is yes/no
+])
+def test_zero_one_only_column_is_suggested_not_auto(values, mode):
+    cand = triggers("standardize_booleans", {"b": values * 10})[0]
+    assert resolve_mode(RULES_BY_ID["standardize_booleans"], cand.confidence, cand.force_suggest) == mode
+
+
 # --------------------------------------------------------------------------- 8 duplicates
 
 def test_remove_exact_duplicate_rows_keeps_first():

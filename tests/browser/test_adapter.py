@@ -160,3 +160,11 @@ def test_bad_outlier_k_is_refused_the_same_way(api):
             adapter.clean(a_id, json.dumps(body))
         assert (got.value.status, got.value.code) == (400, "invalid_request") == (400, error["code"]), k
         assert got.value.message == error["message"] == "Outlier sensitivity must be a number greater than 0."
+
+
+def test_adapter_passes_its_cell_cap(monkeypatch):
+    assert adapter.MAX_CELLS == adapter.MAX_UPLOAD_BYTES == 20 * 1024 * 1024
+    monkeypatch.setattr(adapter, "MAX_CELLS", 3)
+    with pytest.raises(adapter.AdapterError) as err:
+        adapter.upload("f.csv", b"a,b\n1,2\n")
+    assert err.value.code == "unreadable_file"

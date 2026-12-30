@@ -1,8 +1,13 @@
 // Runs the Python cleaning engine in the visitor's browser (Pyodide). Requests: {id, op, args};
 // answers: {id, ok, result | error} and, while a job runs, {id, progress: [pct, step]}.
-// Needs /py/bundle.json ({"engine/x.py": text, "browser/adapter.py": text, "shims/...": text}).
+// Needs /py/bundle.json ({"engine/x.py": text, "browser/adapter.py": text, "shims/...": text})
+// and /pyodide/<version>/ (scripts/copy-pyodide.mjs).
+import { version } from 'pyodide/package.json'
 
-const PYODIDE_URL = 'https://cdn.jsdelivr.net/pyodide/v314.0.8/full/'
+// The core (code and lock file) comes from this site. Absolute, because the Vite dev server refuses to import a public file by path.
+export const PYODIDE_URL = new URL(`/pyodide/${version}/`, self.location.origin).href
+// Package wheels come from the CDN; Pyodide checks each one against the sha256 in our own lock file.
+export const PACKAGE_URL = `https://cdn.jsdelivr.net/pyodide/v${version}/full/`
 
 export type WorkerOp = 'upload' | 'profile' | 'clean' | 'results' | 'build_xlsx' | 'file' | 'warm'
 export interface WorkerRequest {
@@ -72,7 +77,7 @@ let py: Py | null = null
 async function boot(): Promise<Py> {
   // shortcut: engine files and packages are fetched on every visit (the browser HTTP cache helps), revisit if cold start hurts
   const { loadPyodide } = await import(/* @vite-ignore */ `${PYODIDE_URL}pyodide.mjs`)
-  const p: Py = await loadPyodide({ indexURL: PYODIDE_URL })
+  const p: Py = await loadPyodide({ indexURL: PYODIDE_URL, packageBaseUrl: PACKAGE_URL })
   await p.loadPackage(['polars', 'pydantic', 'pyyaml', 'charset-normalizer', 'wcwidth', 'micropip'])
   const micropip = p.pyimport('micropip')
   // One at a time, in order: a dependency must be locked at its pin before the package that needs it.

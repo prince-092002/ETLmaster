@@ -70,6 +70,7 @@ describe('Landing', () => {
     render(<Landing onFile={() => {}} />)
     expect(hero().getByText(NOTE)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/stays on your computer|never uploaded|inside your browser|20 MB/)
+    expect(screen.queryByRole('link', { name: 'Read the privacy page' })).toBeNull()
   })
 
   it('promises the file stays with you only when cleaning runs in the browser', () => {
@@ -77,6 +78,7 @@ describe('Landing', () => {
     render(<Landing onFile={() => {}} />)
     expect(hero().getByText(/Your file stays on your computer\./)).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Your file is never uploaded' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Read the privacy page' }).getAttribute('href')).toBe('/privacy.html')
     expect(document.body.textContent).not.toContain(NOTE)
   })
 

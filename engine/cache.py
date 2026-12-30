@@ -1,7 +1,7 @@
 """Read-once cache (M6). Parsing a big CSV or Excel file is slow, so profile() saves the parsed
 all-text table as Parquet, with its "before" profile, and clean() reuses both.
 
-The key is the file's content hash plus sheet, header row and a hash of the engine source code, so a copy of the
+The key is the file's content hash plus sheet, header row, cell cap and a hash of the engine source code, so a copy of the
 same upload (for example downloaded again to another folder) still hits, and any change misses.
 Never writes next to the original upload: only into the cache_dir the caller gives.
 """
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import polars as pl
 
-from engine.ingest import IngestResult
+from engine.ingest import MAX_CELLS, IngestResult
 from engine.models import DatasetProfile, SourceInfo
 
 log = logging.getLogger("mendsheet.cache")
@@ -48,9 +48,9 @@ def _content_hash(path: str, size: int, mtime_ns: int) -> str:
     return digest.hexdigest()
 
 
-def _key(path: Path, sheet: str | None, header_row: int | None) -> str:
+def _key(path: Path, sheet: str | None, header_row: int | None, max_cells: int) -> str:
     st = os.stat(path)
-    return f"{ENGINE_FINGERPRINT}|{sheet}|{header_row}|{_content_hash(str(path), st.st_size, st.st_mtime_ns)}"
+    return f"{ENGINE_FINGERPRINT}|{max_cells}|{sheet}|{header_row}|{_content_hash(str(path), st.st_size, st.st_mtime_ns)}"
 
 
 def _files(cache_dir: Path, key: str) -> tuple[Path, Path]:
@@ -59,11 +59,11 @@ def _files(cache_dir: Path, key: str) -> tuple[Path, Path]:
 
 
 def load(cache_dir: Path | None, path: Path, sheet: str | None, header_row: int | None,
-         display_name: str | None) -> tuple[IngestResult, DatasetProfile] | None:
+         display_name: str | None, max_cells: int = MAX_CELLS) -> tuple[IngestResult, DatasetProfile] | None:
     """The cached table and its before-profile, or None. Needs the resolved sheet and header row."""
     if cache_dir is None or header_row is None:
         return None
-    key = _key(path, sheet, header_row)
+    key = _key(path, sheet, header_row, max_cells)
     parquet, meta_file = _files(Path(cache_dir), key)
     if not (parquet.exists() and meta_file.exists()):
         return None
@@ -77,7 +77,8 @@ def load(cache_dir: Path | None, path: Path, sheet: str | None, header_row: int 
     return loaded, before
 
 
-def store(cache_dir: Path | None, path: Path, loaded: IngestResult, before: DatasetProfile) -> None:
+def store(cache_dir: Path | None, path: Path, loaded: IngestResult, before: DatasetProfile,
+          max_cells: int = MAX_CELLS) -> None:
     """Save the parsed table (all text) and its before-profile, keyed by the resolved sheet/header.
 
     Safe when another job stores the same entry at the same time: every writer uses its own
@@ -90,7 +91,7 @@ def store(cache_dir: Path | None, path: Path, loaded: IngestResult, before: Data
     try:
         cache_dir = Path(cache_dir)
         cache_dir.mkdir(parents=True, exist_ok=True)
-        key = _key(path, loaded.source.sheet, loaded.source.header_row)
+        key = _key(path, loaded.source.sheet, loaded.source.header_row, max_cells)
         parquet, meta_file = _files(cache_dir, key)
         unique = uuid.uuid4().hex
         tmps = [parquet.with_name(f"{parquet.name}.{unique}.tmp"), meta_file.with_name(f"{meta_file.name}.{unique}.tmp")]

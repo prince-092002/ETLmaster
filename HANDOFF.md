@@ -7,20 +7,17 @@ New session: read this file and CONTRACT.md first, before anything else.
 Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user uploads a messy CSV or Excel file; the system profiles it, cleans it in the background using 10 standard data-cleaning rules, and returns a clean file, an HTML cleaning report, a reusable YAML recipe and a change log. Stack: a pure-Python engine (Python 3.12, Polars, openpyxl for Excel, charset-normalizer, clevercsv, ftfy, rapidfuzz, pyyaml, pydantic), a FastAPI backend (BackgroundTasks, SQLite via SQLModel, files in `./storage` for 24 hours), and a React + TypeScript + Vite + Tailwind + shadcn/ui frontend. No login and no AI features in Phase 1. The owner is a Business Analyst who writes the BA documents in `docs/` personally.
 
 ## Current position
-- **Phase:** 1, M7 production readiness. M7.1 to M7.3 (PRs #3 to #5) are merged to `main`. M7.4 (UI pass, branch `ui/pass-m7-3`) is PR #6, open, not merged. M7.5 (redesign) is done and judge-reviewed on `redesign/mended-sheet` (branched from `ui/pass-m7-3`), uncommitted. Not tagged.
-- **Live:** https://mendsheet.vercel.app (the old https://etlmaster.vercel.app still works). A static site: the engine runs in the visitor's browser (Pyodide). The live app is still dark; M7.5 makes it light. `main` is production; branch pushes make protected previews.
+- **Phase:** 1, M7 production readiness. M7.1 to M7.5 are merged to `main` (PRs #3 to #7). M7.6 (should-fix list, round 1) is on `fix/should-fix-list`: judge-reviewed, uncommitted, no PR. Not tagged.
+- **Live:** https://mendsheet.vercel.app (the old https://etlmaster.vercel.app still works) shows the light redesign with five steps. A static site: the engine runs in the visitor's browser (Pyodide). `main` is production; branch pushes make protected previews.
 - **Repo:** https://github.com/prince-092002/ETLmaster (public, MIT; not yet renamed). The local `origin` remote still points at the old `data-cleaner.git` address. Server mode still runs locally; Neon and Blob are kept but unused by the live site. Branches `spike-vercel`, `spike-pyodide` and `pf-misc` are kept.
-- **Waiting for:** the owner's review of M7.5 and the word "commit".
+- **Waiting for:** the owner's approval of the privacy page wording and the owner's word to commit and open a PR.
 
-## Last milestone summary (M7.5 Redesign: the mended sheet, 2026-12-29, uncommitted)
-- Owner approved the direction on a design canvas after three audit passes, then said to build it.
-- Whole frontend restyled: light theme (ground #F4F6F5, ink #15211C, green #0B7A4B), IBM Plex Sans/Mono self-hosted (Geist removed), one 6px radius, tables not cards, one solid button per screen, text statuses not badges. Tokens in `frontend/src/index.css`.
-- Five steps: Choose file, Profile, Suggested fixes, Cleaning, Your clean file. Downloads folded into Results; URL slugs unchanged, `s=downloads` opens Results (tested). User-facing "Upload" is now "Choose".
-- Landing rebuilt (before/after sheet, table of the ten fixes checked against engine modes, privacy band in the browser build only). New favicon and `LogoMark.tsx`.
-- Fixes is list + detail (detail opens under the row below 900px). Results leads with one sentence and one download button. A removed row shows as one line with the full table behind a disclosure. Each step scrolls to top.
-- `engine/report.py`: HTML report restyled (look only). README screenshots retaken (downloads one removed, landing added).
-- Checks: frontend 182 tests pass, tsc clean, lint 0 errors, `build:browser` OK; Python 562 passed, 7 skipped. Real browser, sales sample, built site with production headers at 1280, 390 and 320 px: no console errors, no horizontal page scroll, clean file downloads.
-- Judge reviewed every deliverable; two escalations fixed (date wording in the landing table; the empty rows and columns fix now says "removes rows and columns").
+## Last milestone summary (M7.6 Should-fix list, round 1, 2026-12-29; uncommitted)
+- A file with column names but no data rows stops at ingest with a clear message (422 unreadable_file). The Profile screen shows file-reading warnings. CI runs frontend lint and `build:browser`. Added meta description, Open Graph tags, robots.txt, a static 404 page, a share image (`frontend/public/og.png`, 1200 x 630) and a static privacy page linked from the landing privacy band.
+- Browser mode has a Cancel button during profiling and cleaning; it discards the file, profile, decisions and results.
+- Pyodide core files are served from the site at `/pyodide/<version>/` (copied at build by `frontend/scripts/copy-pyodide.mjs`, not committed). CSP script-src no longer lists jsDelivr. The deploy grows by 13.5 MB.
+- Size cap built and judge-reviewed (one escalation, fixed): the CSV and Excel row loops in engine/ingest.py check it; pipeline inspect/profile/clean take `max_cells`; the backend passes `settings.max_cells`, the browser adapter its byte limit; it is part of the read-once cache key; CONTRACT section 7, 8.12 and the upload-limit paragraph are updated.
+- Checks: full Python suite 581 passed, 7 skipped (slow tests included); evaluation unchanged (precision 100%, 0 damaged cells); 193 frontend tests; tsc and lint clean (before the cap). Built site in headless Chromium: cancel then re-run and full flow to results work, new pages load (390 px, production headers); a ballooning file is refused in about 11 s with the message, an ordinary 200,000 x 10 file (8 MB) profiles, the sales sample runs to results. The cap check ran before the final number change (20,000,000 to 20,971,520) and was not repeated.
 
 ## Decisions made
 - 2026-11-11 (M0, summarised) Repo root is the working folder. Change log has a `change_type` field. Auto fixes are listed and can be rejected; an unanswered suggestion is not applied. "Try a sample file" uses the normal upload endpoint. Added `engine/models.py`, `engine/rules/base.py`, `engine/errors.py`.
@@ -56,6 +53,9 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 - 2026-12-29 (M7.5) Owner approved five steps instead of six. Light theme replaces the 2026-12-13 dark theme.
 - 2026-12-29 (M7.5) Tier 1 merges now show as an "Automatic merges" row under their column, not a separate section; behaviour (Undo per value, reject-all) unchanged. CONTRACT section 10 wording ("Automatic merges section", "Please upload the file again", six screens) is stale; CONTRACT.md was NOT edited and needs the owner's approval to update.
 - 2026-12-29 (M7.5) Fonts are self-hosted (@fontsource) because the CSP is `font-src 'self'`.
+- 2026-12-29 (M7.6) Owner approved: a column whose values are all 0 or 1 is always a suggestion, never auto (CONTRACT rule 7 gained one clause). Unconverted 0/1 values are written to clean.xlsx as numbers so Excel can sum them.
+- 2026-12-29 (M7.6) Owner deferred: European `1.000,00` numbers, error monitoring, the server-mode thread pool and renaming the `DC_` settings. Pyodide caching between visits is already covered by HTTP caching (closed).
+- 2026-12-29 (M7.6) Owner approved a size cap that must not reject files that work today. Cells are counted as rows x widest row (the table after short rows are padded). Limit: one cell per byte of the upload limit (20,971,520 on the live site, 52,428,800 in server mode by default, 4,194,304 in production) and 16,384 columns. Why: no evenly filled CSV can pass it, while a 0.16 MB file that pads to 100M cells (2.7 GB measured) is refused while reading. The first version (1,000,000 per decimal MB) was replaced after review because it refused a mostly blank 20 MB CSV.
 
 ## Open questions and known issues
 - Name not formally cleared: EU, UK and WIPO trademarks could not be queried. "Mend" alone is a crowded mark; a software firm named Mindsheet exists. Owner should register mendsheet.com.
@@ -80,22 +80,22 @@ Mendsheet (formerly ETLmaster, formerly Data Cleaner) is a website where a user 
 - Shortcut ledger (7 markers): limits.py:33 (no forwarded address), limits.py:90 (stored-bytes drift), main.py:124 (function serves site files), routes.py:242 (per-instance change-log copy), storage.py:307 (zip sizes trusted), useJobPolling.ts:34 (3-failure limit), engine/cache.py:43 (no trigger named; engine left untouched in Step 14).
 - The `reason` is stored in changelog.csv only; the report and the UI table do not show it.
 - Clean files keep unparseable values as text ("abc", "31/02/2024") by design.
-- Audit should-fix: European `1.000,00` left as text; 0/1 count columns become booleans; no cell-count cap (tiny file, large memory); header-only file runs the full flow; no CDN integrity; no monitoring or Cancel; reading warnings not shown on the Profile screen; CI skips lint and build:browser; main unprotected; no privacy page; server mode has no column cap and jobs share the request thread pool.
-- M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand.
-- M7.2 known: after a failed clean, one Back press can appear to do nothing (duplicate entry); a multi-step Back to the landing page during a job closes the app view.
+- Audit should-fix, still open: main unprotected. Deferred: European `1.000,00` left as text; error monitoring; server-mode jobs share the request thread pool.
+- M7.2 not verified: Back during a running job and the error page not exercised in a real browser; server mode not re-tested by hand. M7.2 known: after a failed clean, one Back press can appear to do nothing (duplicate entry); a multi-step Back to the landing page during a job closes the app view.
 - CONTRACT.md still does not state the UTC offset range, and the CONTRACT edits merged with PR #3 still need the owner's explicit approval.
 - UI behaviour, listed earlier and not changed: no "Try again" after a failed job; a RestoreGate network error forces Start over; re-clicking an active Approve/Reject resets it; "Approve all safe" reports no count; after reopening a link downloads are named `data_*`.
 - Not checked: the 2 s demo timing in a visible Browser pane; first load on a slow phone; a real phone; Polars 1.33 vs 2.1 only on bundled files; clevercsv-only dialects use csv.Sniffer in the browser.
 - M7.4: after browser Back then Forward, earlier-approved fixes come back as compact rows; flag-only fixes count as "need your decision" while their badge says "Runs unless rejected"; the Results score guard handles NaN but not null (not reachable under the current contract); "Your file stays with you" is not true in server mode (local only), where the note says files are deleted after 24 hours; not tested with a screen reader or on a real phone.
 - Later: show the `reason` column, narrow the "no"/"key" id tokens, add the trigger to the engine/cache.py shortcut, decide on unused Vercel env vars, Neon and Blob; remove `data-cleaner-spike` (keep the shared Neon database) and branch `spike-vercel`.
-- M7.5: on a phone "What changed" is very long (50 stacked changes per page) and sits above "Scores and totals"; a reopened results link shows `data_clean.csv` as the file name.
-- M7.5 not verified: screen reader, real phone, Firefox, Safari; server mode in a browser after the redesign; widths 640 to 900px. CLAUDE.md and the BA docs still say six screens (owner's files).
+- M7.5: on a phone "What changed" is very long (50 stacked changes per page) and sits above "Scores and totals"; a reopened results link shows `data_clean.csv` as the file name. M7.5 not verified: screen reader, real phone, Firefox, Safari; server mode in a browser after the redesign; widths 640 to 900px. CLAUDE.md and the BA docs still say six screens (owner's files).
+- M7.6 size cap limits: still refused although they ran before: a CSV with more than 16,384 columns (ran very slowly before), and a file with one stray very long row or far-right cell whose padded size passes the limit (example: 889,662 five-column rows plus one 30-field row). A heavy all-fix file within the limits (2.5M rows x 2 columns, 14 MB) can still reach about 1.8 GB; fixing that needs a row limit, which changes the stated requirements. Pyodide memory itself was not measured.
+- M7.6 follow-ups: openpyxl, et-xmlfile and ftfy still install from PyPI (hashes from PyPI's own index), so self-host them; CONTRACT 8.12 should say the core is served from `/pyodide/<version>/` (needs owner approval); privacy page wording needs owner approval and the deploy date; privacy and 404 pages use the system font. M7.6 not verified until deployed: Vercel serving of 404.html and the immutable cache header.
 
 ## Next steps
-1. Owner: review the screenshots, then say "commit"; PR stacked on PR #6, or merge #6 first (merging deploys the live site).
-2. Owner: approve the CONTRACT section 10 wording update.
-3. Owner only: rename the GitHub repo, register mendsheet.com, EU/UK trademark check, update the BA docs and the CLAUDE.md title, decide whether to retire etlmaster.vercel.app.
-4. Step 4: remaining should-fix items, privacy page, CI lint + build:browser, release tag.
+1. Owner: approve the privacy page wording; commit and open a PR on the owner's word.
+2. Owner: approve the CONTRACT section 10 and 8.12 wording updates still open.
+3. Follow-ups: self-host the three PyPI wheels. Then the release tag.
+4. Owner only: rename the GitHub repo, register mendsheet.com, EU/UK trademark check, update the BA docs and the CLAUDE.md title, decide whether to retire etlmaster.vercel.app.
 
 ## How to run
 ```bash
@@ -145,3 +145,5 @@ The existing `.venv` has all Python dependencies. Storage location can be change
 - 2026-12-29 | M7.3 merged | PR #5 merged (41f0b59); live site shows Mendsheet; Vercel project renamed to mendsheet and mendsheet.vercel.app added.
 - 2026-12-29 | M7.4 UI pass | Done, judge findings fixed, uncommitted on `ui/pass-m7-3`, no PR. Landing first screen, collapsible fixes, results lead, one look, screenshots. 166 frontend tests, lint 0 errors, tsc clean, build:browser OK.
 - 2026-12-29 | M7.5 Redesign: the mended sheet | Done, judge findings fixed, uncommitted on `redesign/mended-sheet` (M7.4 is now PR #6). Light restyle, five steps, new landing. 182 frontend + 562 Python tests (7 skipped), lint 0 errors, build:browser OK.
+- 2026-12-30 | M7.4 + M7.5 merged | PR #6 (da60805) and PR #7 (a19c2fd) merged to `main`; redesign live on mendsheet.vercel.app and checked with the sales sample. Not tagged.
+- 2026-12-29 | M7.6 Should-fix list, round 1 | Done, judge-reviewed, uncommitted on `fix/should-fix-list`, no PR. Header-only files rejected, reading warnings, CI lint + build:browser, meta/robots/404, privacy page, Cancel, self-hosted Pyodide core, 0/1 columns suggest-only. 569 Python passed (7 skipped, 2 slow not run), 193 frontend, tsc and lint clean. Then the size cap, judge-reviewed (one escalation, fixed): 581 Python passed, 7 skipped.
