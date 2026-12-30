@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { getProfile } from '@/api/client'
 import type { ColumnProfile, IssueCode, ProfileResponse, QualityScore, SourceInfo } from '@/api/types'
+import { CancelButton } from '@/components/CancelButton'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { FocusedAlert } from '@/components/FocusedAlert'
@@ -153,6 +154,7 @@ export function ProfileScreen() {
             {queued ? 'Waiting to start' : step}
           </p>
         </div>
+        <CancelButton />
       </div>
     )
   }
@@ -197,6 +199,16 @@ function ProfileView({ profile }: { profile: ProfileResponse }) {
           its columns.
         </p>
         <FileFacts source={profile.source} />
+        {!!profile.source.warnings?.length && (
+          <div role="status" className="rounded-md border border-warning/30 bg-warning-soft p-4 text-warning">
+            <p className="font-semibold">Warnings</p>
+            <ul className="mt-1 list-disc pl-5 text-sm [overflow-wrap:anywhere]">
+              {profile.source.warnings.map((w, i) => (
+                <li key={i}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
 
       <section aria-labelledby="quality-h" className="max-w-sm space-y-3">

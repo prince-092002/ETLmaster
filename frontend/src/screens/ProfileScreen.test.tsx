@@ -131,6 +131,21 @@ describe('ProfileScreen', () => {
     expect(screen.queryByText(/Encoding/)).toBeNull()
   })
 
+  it('shows file-reading warnings', () => {
+    current = withSource({ file_type: 'csv', warnings: ['Skipped 2 bad lines', 'Mixed line endings'] })
+    setup(true)
+    expect(screen.getByText('Warnings')).toBeTruthy()
+    expect(screen.getByText('Skipped 2 bad lines')).toBeTruthy()
+    expect(screen.getByText('Mixed line endings')).toBeTruthy()
+  })
+
+  it.each([undefined, []])('renders no warnings block when warnings is %j', (warnings) => {
+    current = withSource({ file_type: 'csv', warnings })
+    setup(true)
+    expect(screen.queryByText('Warnings')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
   it('skips polling when the profile is already in state', async () => {
     setup(true)
     await act(() => vi.advanceTimersByTimeAsync(6000))

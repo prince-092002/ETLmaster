@@ -17,7 +17,10 @@ class StandardizeBooleans(Rule):
         # Only when every non-null value is a known boolean token.
         cols = [c for c in columns_with(profile, types=("boolean",)) if c.type_confidence >= 1.0]
         return [
-            Candidate(column=c.name, params={"true_tokens": P.TRUE_TOKENS, "false_tokens": P.FALSE_TOKENS})
+            Candidate(column=c.name, params={"true_tokens": P.TRUE_TOKENS, "false_tokens": P.FALSE_TOKENS},
+                      # Only 0 and 1 is often a count (errors), so the user decides.
+                      force_suggest=not any((p := P.parse_bool(t.value)) and not p.numeric
+                                            for t in c.top_values))
             for c in cols
         ]
 

@@ -169,3 +169,26 @@ def test_excel_with_a_wrong_dimension_element_is_still_read_in_full(tmp_path):
     assert df.columns == ["_row_id", "id", "name", "qty"]
     assert df.height == 5
     assert ingest.inspect(bad).sheets[0].row_count_estimate > 1
+
+
+@pytest.mark.parametrize("name,rows", [
+    ("header_only.csv", [["id", "name"]]),
+    ("blank_rows.csv", [["id", "name"], ["", ""], [" ", ""]]),
+    ("header_only.xlsx", [["id", "name"]]),
+    ("blank_rows.xlsx", [["id", "name"], ["", ""], [" ", " "]]),
+])
+def test_no_data_rows(tmp_path, name, rows):
+    path = tmp_path / name
+    if path.suffix == ".csv":
+        _write(tmp_path, name, "".join(",".join(r) + "\n" for r in rows))
+    else:
+        from openpyxl import Workbook
+
+        wb = Workbook()
+        for r in rows:
+            wb.active.append(r)
+        wb.save(path)
+    with pytest.raises(IngestError, match="column names but no data rows.*choose the file again and pick that row"):
+        ingest.ingest(path)
+    # the preview must still work, so the user can pick another header row
+    assert ingest.inspect(path).sheets[0].preview[0] == ["id", "name"]

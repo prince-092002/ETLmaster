@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "build:browser": "node scripts/bundle-engine.mjs && tsc -b && vite build --mode browser",
+    "build:browser": "node scripts/bundle-engine.mjs && node scripts/copy-pyodide.mjs && tsc -b && vite build --mode browser",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run"
@@ -19,6 +19,7 @@
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.72.0",
+    "pyodide": "314.0.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",

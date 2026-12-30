@@ -98,6 +98,11 @@ class Settings:
     cleanup_interval_seconds: int = 3600
     cors_origins: list[str] = field(default_factory=_default_origins)
 
+    @property
+    def max_cells(self) -> int:
+        """Engine cell cap: one cell per byte of the upload limit, which no evenly filled CSV can pass (CONTRACT 9)."""
+        return self.max_upload_bytes
+
     def __post_init__(self) -> None:
         # A per-IP cap above its global cap would let one address use the whole day's allowance.
         self.daily_ip_cap = min(self.daily_ip_cap, self.daily_job_cap)

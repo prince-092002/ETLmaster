@@ -50,7 +50,8 @@ export async function loadSample(name: string): Promise<File> {
 }
 
 export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?: File; onInitialFileUsed?: () => void }) {
-  const { dispatch } = useAppState()
+  const { state, dispatch } = useAppState()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const startedRef = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const [upload, setUpload] = useState<UploadResponse | null>(null)
@@ -61,6 +62,10 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
   const [dragging, setDragging] = useState(false)
   const [engineLoading, setEngineLoading] = useState(false)
   const [maxMb, setMaxMb] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (state.cancelled) headingRef.current?.focus()
+  }, [state.cancelled])
 
   useEffect(() => {
     let live = true
@@ -156,7 +161,9 @@ export function UploadScreen({ initialFile, onInitialFileUsed }: { initialFile?:
   return (
     <div className="max-w-3xl space-y-8">
       <div className="space-y-3">
-        <h1 className="text-3xl font-semibold">Choose your file</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold">
+          Choose your file
+        </h1>
         <p className="max-w-2xl">
           Choose a CSV or Excel file. We profile it, suggest safe fixes, and hand back a clean file with a full
           change log and a reusable recipe.

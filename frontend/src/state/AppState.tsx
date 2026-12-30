@@ -21,6 +21,7 @@ export interface AppState {
   sheet: string | null
   headerRow: number
   results: ResultsResponse | null
+  cancelled: boolean // Choose file takes focus after Cancel
 }
 
 export type Action =
@@ -32,6 +33,7 @@ export type Action =
   | { type: 'job_finished' }
   | { type: 'results_loaded'; results: ResultsResponse }
   | { type: 'reset' }
+  | { type: 'cancel' }
   | { type: 'popstate'; search: string }
 
 export const emptyDecisions: Decisions = { approved: [], rejected: [], edited: [] }
@@ -47,6 +49,7 @@ export const initialState: AppState = {
   sheet: null,
   headerRow: 0,
   results: null,
+  cancelled: false,
 }
 
 export function reducer(state: AppState, action: Action): AppState {
@@ -73,6 +76,8 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, results: action.results }
     case 'reset':
       return initialState
+    case 'cancel':
+      return { ...initialState, cancelled: true }
     case 'popstate': {
       // A running job keeps its own screen; the listener puts its URL back.
       if (state.jobRunning) return state

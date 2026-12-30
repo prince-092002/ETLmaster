@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getResults } from '@/api/client'
+import { CancelButton } from '@/components/CancelButton'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { useAppState } from '@/state/AppState'
@@ -112,6 +113,7 @@ export function ProcessingScreen() {
         </p>
         {slow && <p className="text-sm text-muted-foreground">Large files can take a few minutes.</p>}
       </div>
+      <CancelButton />
     </div>
   )
 }

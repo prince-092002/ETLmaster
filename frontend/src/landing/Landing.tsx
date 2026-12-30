@@ -207,6 +207,7 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
               <div className="etl-band-copy">
                 <h2 id="privacy-title">Your file is never uploaded</h2>
                 <p>The cleaning engine runs inside your browser tab. There is no account, and closing the tab clears everything.</p>
+                <p><a href="/privacy.html" className="underline underline-offset-4">Read the privacy page</a></p>
               </div>
               <button type="button" className="etl-btn" onClick={clean}>Clean your file</button>
             </div>

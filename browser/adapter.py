@@ -21,6 +21,7 @@ from engine.errors import EngineError, IngestError, PlanError
 from engine.models import DatasetProfile, Decisions
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_CELLS = MAX_UPLOAD_BYTES  # one cell per byte, like the server (CONTRACT 8.12)
 MAX_XLSX_UNCOMPRESSED = 60 * 1024 * 1024
 ALLOWED = {".csv": "csv", ".xlsx": "xlsx"}
 # Same names, suffixes and MIME types as backend/storage.py DOWNLOADS.
@@ -118,7 +119,7 @@ def upload(name: str, data: bytes) -> dict[str, Any]:
         if not _looks_like(original, file_type):
             raise AdapterError(415, "unsupported_file_type", f"This file does not look like a real .{file_type} file.")
         try:
-            inspection = pipeline.inspect(original)
+            inspection = pipeline.inspect(original, max_cells=MAX_CELLS)
         except IngestError as exc:
             raise AdapterError(422, "unreadable_file", exc.message)
     except AdapterError:
@@ -163,7 +164,8 @@ def profile(dataset_id: str, sheet: str | None = None, header_row: int | None = 
     shutil.rmtree(ds["dir"] / "out", ignore_errors=True)
     try:
         result = pipeline.profile(ds["original"], sheet=ds["sheet"], header_row=row, progress=progress,
-                                  display_name=ds["filename"], cache_dir=ds["dir"] / "cache")
+                                  display_name=ds["filename"], cache_dir=ds["dir"] / "cache",
+                                  max_cells=MAX_CELLS)
     except IngestError as exc:
         raise AdapterError(422, "unreadable_file", exc.message)
     except EngineError as exc:
@@ -198,7 +200,8 @@ def clean(dataset_id: str, decisions_json: str, progress: Progress | None = None
     run_id = str(uuid.uuid4())
     try:
         result = pipeline.clean(ds["original"], plan, out, run_id=run_id, progress=progress,
-                                display_name=ds["filename"], cache_dir=ds["dir"] / "cache")
+                                display_name=ds["filename"], cache_dir=ds["dir"] / "cache",
+                                  max_cells=MAX_CELLS)
     except IngestError as exc:
         raise AdapterError(422, "unreadable_file", exc.message)
     except EngineError as exc:

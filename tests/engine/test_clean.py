@@ -237,6 +237,20 @@ def test_rejected_fix_is_not_applied(tmp_path, hr_profile):
     assert "standardize_booleans" not in {r["rule_id"] for r in _changelog(tmp_path)}
 
 
+def test_rejected_zero_one_column_is_left_as_written(tmp_path):
+    source = tmp_path / "log.csv"
+    source.write_text("job,errors\n" + "".join(f"j{i},{i % 2}\n" for i in range(20)), encoding="utf-8")
+    profile = pipeline.profile(source)
+    bools = _prop(profile, "standardize_booleans", "errors")
+    assert bools.mode == "suggest"
+    out = tmp_path / "out"
+    pipeline.clean(source, pipeline.build_plan(profile, Decisions(rejected=[bools.id])), out, "run-01")
+    df = pl.read_csv(out / "clean.csv", infer_schema_length=0)
+    assert df["errors"].to_list() == ["0", "1"] * 10
+    sheet = openpyxl.load_workbook(pipeline.build_xlsx(out))["clean"]
+    assert [sheet["B2"].value, sheet["B3"].value] == [0, 1]      # numbers Excel can sum, not text or FALSE/TRUE
+
+
 def test_edited_dayfirst_changes_the_output(tmp_path, hr_profile):
     dates = _prop(hr_profile, "parse_dates", "start_date")
     raw = pl.read_csv(HR, infer_schema_length=0, encoding="utf8")["Start Date"][0]

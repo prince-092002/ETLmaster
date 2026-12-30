@@ -8,6 +8,7 @@ let requests: WorkerRequest[]
 class FakeWorker {
   onmessage: ((e: { data: WorkerReply }) => void) | null = null
   onerror: ((e: unknown) => void) | null = null
+  terminate = vi.fn()
   postMessage(req: WorkerRequest) {
     requests.push(req)
     queueMicrotask(() => handler(req, (r) => this.onmessage?.({ data: r })))
@@ -179,5 +180,30 @@ describe('browser engine', () => {
     await flush()
     await flush()
     expect(await e.getJob(job_id)).toMatchObject({ status: 'failed', error: { code: 'internal_error' } })
+  })
+})
+
+describe('browser engine cancel', () => {
+  it('rejects pending calls, ignores late replies and works again with a new worker', async () => {
+    const late: (() => void)[] = []
+    handler = (req, emit) => {
+      if (req.op === 'upload') emit({ id: req.id, ok: true, result: upload })
+      else late.push(() => emit({ id: req.id, ok: true, result: profile }))
+    }
+    const e = await load()
+    await e.uploadDataset(new File(['a,b'], 'a.csv'))
+    const { job_id } = await e.startProfile('d1')
+    const excel = e.prepareExcel('d1')
+    const rejected = expect(excel).rejects.toMatchObject({ code: 'cancelled' })
+    await flush()
+
+    e.cancel()
+    await rejected
+    late.forEach((reply) => reply())
+    await flush()
+    await expect(e.getJob(job_id)).rejects.toMatchObject({ status: 404 })
+    await expect(e.getProfile('d1')).rejects.toMatchObject({ status: 404 })
+
+    await expect(e.uploadDataset(new File(['a,b'], 'b.csv'))).resolves.toEqual(upload)
   })
 })

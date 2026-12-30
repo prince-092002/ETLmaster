@@ -27,6 +27,8 @@ PREVIEW_ROWS = 10
 HEADER_SCAN_ROWS = 20
 _ENCODING_SAMPLE_BYTES = 200_000
 _DIALECT_SAMPLE_CHARS = 8_000
+MAX_CELLS = 50 * 1024 * 1024      # one cell per byte of a 50 MB file; rows x widest row: the table after short rows are padded
+MAX_COLUMNS = 16_384        # Excel's own limit
 
 Row = list[str | None]
 
@@ -47,6 +49,20 @@ def file_type_of(path: Path) -> str:
     if ext == ".xlsx":
         return "xlsx"
     raise IngestError("Only .csv and .xlsx files are supported.")
+
+
+# --------------------------------------------------------------------------- size cap
+
+def check_size(rows: int, width: int, max_cells: int) -> None:
+    """Called as rows arrive, so a file that would pad into a huge table is refused first."""
+    if width > MAX_COLUMNS:
+        raise IngestError(f"This file has more than {MAX_COLUMNS:,} columns.")
+    if rows * width > max_cells:
+        limit = f"{max_cells // 1_000_000} million" if max_cells >= 1_000_000 else f"{max_cells:,}"
+        raise IngestError(
+            f"This file has too many cells to clean here (more than {limit} once every row is filled "
+            "out to the widest row). Check for a stray very long row, or split the file."
+        )
 
 
 # --------------------------------------------------------------------------- CSV
@@ -143,7 +159,7 @@ def _literal_stray_quotes(text: str, delimiter: str) -> tuple[str, list[int]]:
     return "".join(parts), lines
 
 
-def _read_csv(path: Path, max_rows: int | None = None) -> tuple[list[Row], str, str, list[str]]:
+def _read_csv(path: Path, max_rows: int | None = None, max_cells: int = MAX_CELLS) -> tuple[list[Row], str, str, list[str]]:
     data = path.read_bytes()
     if not data.strip():
         raise IngestError("The file is empty.")
@@ -159,8 +175,11 @@ def _read_csv(path: Path, max_rows: int | None = None) -> tuple[list[Row], str, 
         )
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
     rows: list[Row] = []
+    width = 0
     try:
         for raw in reader:
+            width = max(width, len(raw))
+            check_size(len(rows) + 1, width, max_cells)
             rows.append([cell if cell != "" else None for cell in raw])
             if max_rows is not None and len(rows) >= max_rows:
                 break
@@ -219,8 +238,9 @@ def _excel_raw(cell) -> object:
     return value
 
 
-def _read_excel_sheet(xl, sheet: str, max_rows: int | None = None) -> list[Row]:
+def _read_excel_sheet(xl, sheet: str, max_rows: int | None = None, max_cells: int = MAX_CELLS) -> list[Row]:
     rows: list[Row] = []
+    width = 0
     try:
         ws = xl[sheet]
         ws.reset_dimensions()  # some exporters write a wrong <dimension>; read what is really there
@@ -229,7 +249,12 @@ def _read_excel_sheet(xl, sheet: str, max_rows: int | None = None) -> list[Row]:
             end = len(raw)
             while end and (raw[end - 1].value is None or raw[end - 1].value == ""):
                 end -= 1
+            if end:     # blank rows count only once a filled row follows them
+                width = max(width, end)
+                check_size(len(rows) + 1, width, max_cells)
             rows.append([_excel_cell(_excel_raw(c)) for c in raw[:end]])
+    except IngestError:
+        raise
     except Exception as exc:  # the zip is fine but the sheet XML is not
         raise IngestError("This Excel file could not be opened.") from exc
     while rows and not rows[-1]:
@@ -279,13 +304,13 @@ def detect_header_row(rows: list[Row]) -> int:
 
 # --------------------------------------------------------------------------- public
 
-def inspect(path: Path) -> FileInspection:
+def inspect(path: Path, max_cells: int = MAX_CELLS) -> FileInspection:
     """Cheap look at an upload: sheets, detected header row, first raw rows of each sheet."""
     path = Path(path)
     ftype = file_type_of(path)
     sheets: list[SheetInspection] = []
     if ftype == "csv":
-        rows, _, _, _ = _read_csv(path, max_rows=HEADER_SCAN_ROWS)
+        rows, _, _, _ = _read_csv(path, max_rows=HEADER_SCAN_ROWS, max_cells=max_cells)
         with path.open("rb") as fh:
             line_count = sum(chunk.count(b"\n") for chunk in iter(lambda: fh.read(1 << 20), b""))
         sheets.append(_sheet_inspection(None, rows, max(line_count, len(rows))))
@@ -294,7 +319,7 @@ def inspect(path: Path) -> FileInspection:
         try:
             for name in (ws.title for ws in xl.worksheets):  # chart sheets hold no cells
                 declared = getattr(xl[name], "max_row", None) or 0  # read before the reader resets it
-                rows = _read_excel_sheet(xl, name, max_rows=HEADER_SCAN_ROWS)
+                rows = _read_excel_sheet(xl, name, max_rows=HEADER_SCAN_ROWS, max_cells=max_cells)
                 estimate = max(declared, len(rows))
                 sheets.append(_sheet_inspection(name, rows, estimate))
         finally:
@@ -322,6 +347,7 @@ def ingest(
     sheet: str | None = None,
     header_row: int | None = None,
     display_name: str | None = None,
+    max_cells: int = MAX_CELLS,
 ) -> IngestResult:
     """Read a CSV or Excel sheet into an all-text dataframe with a stable _row_id.
 
@@ -333,7 +359,7 @@ def ingest(
     encoding = delimiter = None
     warnings: list[str] = []
     if ftype == "csv":
-        rows, encoding, delimiter, warnings = _read_csv(path)
+        rows, encoding, delimiter, warnings = _read_csv(path, max_cells=max_cells)
         sheet = None
     else:
         xl = _excel_file(path)
@@ -345,7 +371,7 @@ def ingest(
                 sheet = names[0]
             elif sheet not in names:
                 raise IngestError(f'Sheet "{sheet}" was not found in this file.')
-            rows = _read_excel_sheet(xl, sheet)
+            rows = _read_excel_sheet(xl, sheet, max_cells=max_cells)
         finally:
             xl.close()
 
@@ -357,6 +383,11 @@ def ingest(
         raise IngestError("The header row is outside the file.")
 
     data_rows = rows[header_row + 1 :]
+    if not any(_filled(r) for r in data_rows):
+        raise IngestError(
+            "This file has column names but no data rows. "
+            "If the column names are on a different row, choose the file again and pick that row."
+        )
     width = max(len(r) for r in rows[header_row:])
     headers = [(c or "") for c in rows[header_row]] + [""] * (width - len(rows[header_row]))
     columns = unique_column_names(headers, reserved={ROW_ID})

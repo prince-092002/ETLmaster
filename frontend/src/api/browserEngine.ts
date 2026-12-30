@@ -17,6 +17,12 @@ const profiles = new Map<string, ProfileResponse>()
 const urls = new Map<string, string>() // `${datasetId}/${name}` -> blob: URL
 const names = new Map<string, string>() // blob: URL -> download file name
 
+function rejectPending(code: string, message: string) {
+  const waiting = [...pending.values()]
+  pending.clear()
+  for (const p of waiting) p.reject(new ApiError(0, code, message))
+}
+
 function getWorker(): Worker {
   if (worker) return worker
   worker = new Worker(new URL('../worker/engine.worker.ts', import.meta.url), { type: 'module' })
@@ -30,10 +36,8 @@ function getWorker(): Worker {
     else p.reject(new ApiError(msg.error.status, msg.error.code, msg.error.message))
   }
   worker.onerror = () => {
-    const failed = [...pending.values()]
-    pending.clear()
     worker = null
-    for (const p of failed) p.reject(new ApiError(0, 'network_error', 'The cleaning engine stopped unexpectedly. Please try again.'))
+    rejectPending('network_error', 'The cleaning engine stopped unexpectedly. Please try again.')
   }
   return worker
 }
@@ -55,7 +59,10 @@ function startJob(datasetId: string, type: JobType, work: (progress: (pct: numbe
     current_step: '', error: null, created_at: now(), updated_at: now(),
   }
   jobs.set(job.job_id, job)
-  const update = (patch: Partial<JobStatus>) => jobs.set(job.job_id, { ...jobs.get(job.job_id)!, ...patch, updated_at: now() })
+  const update = (patch: Partial<JobStatus>) => {
+    const current = jobs.get(job.job_id) // gone after cancel(): do not bring it back
+    if (current) jobs.set(job.job_id, { ...current, ...patch, updated_at: now() })
+  }
   work((pct, step) => update({ progress_pct: pct, current_step: step })).then(
     () => update({ status: 'done', progress_pct: 100 }),
     (e: unknown) => {
@@ -71,6 +78,17 @@ function forget(datasetId: string) {
     URL.revokeObjectURL(urls.get(key)!)
     urls.delete(key)
   }
+}
+
+/** Terminating the worker is the only way to interrupt Python. Everything it held is dropped; the next call starts a new one. */
+export function cancel(): void {
+  worker?.terminate()
+  worker = null
+  for (const id of datasets) forget(id)
+  datasets.clear()
+  profiles.clear()
+  jobs.clear()
+  rejectPending('cancelled', 'Cancelled.')
 }
 
 async function fetchFile(datasetId: string, name: DownloadName) {

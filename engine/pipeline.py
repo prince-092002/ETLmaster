@@ -51,9 +51,9 @@ def _noop(pct: int, step: str) -> None:
 
 # --------------------------------------------------------------------------- inspect / profile
 
-def inspect(path: Path) -> FileInspection:
+def inspect(path: Path, max_cells: int = _ingest.MAX_CELLS) -> FileInspection:
     """Cheap look at an upload: sheets, detected header row, first 10 raw rows per sheet."""
-    return _ingest.inspect(Path(path))
+    return _ingest.inspect(Path(path), max_cells)
 
 
 def profile(
@@ -63,6 +63,7 @@ def profile(
     progress: ProgressFn | None = None,
     display_name: str | None = None,
     cache_dir: Path | None = None,
+    max_cells: int = _ingest.MAX_CELLS,
 ) -> DatasetProfile:
     """Read the file (never modifying it); return column profiles, quality score and proposals.
 
@@ -72,15 +73,16 @@ def profile(
     report = progress or _noop
     report(5, "Reading file")
     path = Path(path)
-    hit = _cache.load(cache_dir, path, sheet, header_row, display_name)
+    hit = _cache.load(cache_dir, path, sheet, header_row, display_name, max_cells)
     if hit:
         loaded, result = hit
         report(25, "Detecting structure")
     else:
-        loaded = _ingest.ingest(path, sheet=sheet, header_row=header_row, display_name=display_name)
+        loaded = _ingest.ingest(path, sheet=sheet, header_row=header_row, display_name=display_name,
+                                max_cells=max_cells)
         report(25, "Detecting structure")
         result = _profile.profile_dataframe(loaded.df, loaded.source, loaded.source_names, progress=report)
-        _cache.store(cache_dir, path, loaded, result)
+        _cache.store(cache_dir, path, loaded, result, max_cells)
     report(90, "Finding fixes")
     result.proposals = _propose(loaded.df, result)
     report(100, "Done")
@@ -247,6 +249,9 @@ def _typed(value: str | None, itype: str):
             return _dt.datetime.fromisoformat(value)
         if itype == "boolean" and value in ("true", "false"):
             return value == "true"
+        # A 0/1 column left unconverted is usually a count, so Excel must be able to sum it.
+        if itype == "boolean" and value in ("0", "1"):
+            return int(value)
     except ValueError:
         pass
     return value
@@ -328,6 +333,7 @@ def clean(
     recipe_name: str | None = None,
     display_name: str | None = None,
     cache_dir: Path | None = None,
+    max_cells: int = _ingest.MAX_CELLS,
 ) -> CleanResult:
     """Run the approved steps on a fresh read of the file and write the output files.
 
@@ -342,12 +348,13 @@ def clean(
 
     report(3, "Reading file")
     src = approved_plan.source
-    hit = _cache.load(cache_dir, Path(path), src.sheet, src.header_row, display_name)
+    hit = _cache.load(cache_dir, Path(path), src.sheet, src.header_row, display_name, max_cells)
     if hit:                                       # parsed and scored once, at profile time
         loaded, before = hit
     else:
         loaded = _ingest.ingest(
-            Path(path), sheet=src.sheet, header_row=src.header_row, display_name=display_name
+            Path(path), sheet=src.sheet, header_row=src.header_row, display_name=display_name,
+            max_cells=max_cells,
         )
         before = _profile.profile_dataframe(loaded.df, loaded.source, loaded.source_names)
     df = loaded.df

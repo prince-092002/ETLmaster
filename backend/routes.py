@@ -105,7 +105,7 @@ def upload_dataset(request: Request, file: UploadFile):
                 f"This file does not look like a real .{file_type} file.",
             )
         try:
-            inspection = pipeline.inspect(original)
+            inspection = pipeline.inspect(original, max_cells=ctx.settings.max_cells)
         except IngestError as exc:
             raise errors.ApiError(422, "unreadable_file", exc.message)
         count_upload(ctx, request)       # after every check, so a rejected upload spends no slot
