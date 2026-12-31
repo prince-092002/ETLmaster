@@ -89,7 +89,7 @@ Mendsheet currently includes ten rule groups:
 4. **Null-token standardization** — normalize configured tokens such as N/A, null, and TBD.
 5. **Numeric conversion** — handle currency symbols, thousands separators, percentages, and negative values in parentheses.
 6. **Date parsing** — standardize recognizable dates and request a decision when date order is ambiguous.
-7. **Boolean standardization** — normalize supported yes/no and true/false values.
+7. **Boolean standardization** — normalize supported yes/no and true/false values. A column holding only 0 and 1 is a suggestion, never automatic.
 8. **Exact duplicate removal** — keep the first occurrence of an identical row.
 9. **Category standardization** — group clear spelling variants and ask for review when a match is uncertain.
 10. **Outlier flagging** — flag statistical outliers without changing the original numeric value.
@@ -134,7 +134,9 @@ See [evaluation methodology and results](evaluation/RESULTS.md).
 The live application is a static Vercel site. React and TypeScript provide the interface. A Web Worker runs the Python cleaning engine in the browser through Pyodide.
 
 - Uploaded file contents are processed in the browser. They are not sent to the Mendsheet API in the live browser mode.
-- The hosted application supports files up to **20 MB**.
+- The hosted application supports files up to **20 MB**, with at most 16,384 columns and a cap on total cells. A file with column names but no data rows is rejected.
+- You can cancel while the file is being profiled or cleaned.
+- The site serves the Pyodide core itself. Python packages are downloaded from jsDelivr and PyPI. See the [privacy page](https://mendsheet.vercel.app/privacy.html).
 - The active dataset and results stay in the current browser session.
 - Refreshing or closing the tab clears the current run.
 - The repository also retains a FastAPI server mode for local development and API tests. Its default upload limit is 50 MB.
@@ -209,16 +211,17 @@ Run the frontend tests and production build:
 
 ~~~bash
 cd frontend
+npm run lint
 npm test
 npm run build
 ~~~
 
-GitHub Actions runs the Python test suite and frontend tests and build on pushes and pull requests.
+GitHub Actions runs the Python test suite and frontend lint, tests, build and browser build on pushes and pull requests.
 
 ## Repository structure
 
 ```text
-ETLmaster/
+Mendsheet/
 ├── assets/
 │   └── screenshots/       # Product UI screenshots for the README
 ├── backend/               # Optional FastAPI server mode
