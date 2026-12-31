@@ -221,7 +221,7 @@ export function Landing({ onFile }: { onFile: (file: File) => void }) {
 
       <footer className="etl-wrap etl-footer">
         <span>Mendsheet</span>
-        <a href="https://github.com/prince-092002/ETLmaster">Source on GitHub</a>
+        <a href="https://github.com/prince-092002/Mendsheet">Source on GitHub</a>
       </footer>
     </div>
   )
